@@ -2647,13 +2647,38 @@ function nutriSearch(q){
       var as=an.indexOf(q2)===0?0:1, bs=bn.indexOf(q2)===0?0:1;
       if(as!==bs) return as-bs;
       return an.length-bn.length;
-    }).slice(0,8);
-  if(!found.length){sug.innerHTML='<div style="color:var(--text3);font-size:13px;padding:8px 0;">Aucun résultat pour "'+q+'"</div>';res.innerHTML='';return;}
-  sug.innerHTML=found.map(function(a){
-    var dot=a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
-    return '<div onclick="selectAliment(\''+jsq(a.n)+'\')" style="padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:6px;cursor:pointer;display:flex;align-items:center;gap:10px;"><span style="width:12px;height:12px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><span style="font-size:14px;color:var(--text);flex:1;">'+a.n+'</span><span style="font-size:12px;color:var(--text3);">'+a.kcal+' kcal</span></div>';
-  }).join('');
+    });
+  nutriSearchAll=found; nutriSearchQuery=q; nutriSearchVisible=NUTRI_PALIER;
+  renderNutriSuggestions();
   res.innerHTML='';
+}
+// Etat de la recherche d'aliments (pour le deroulement "voir plus")
+var nutriSearchAll=[], nutriSearchQuery='', nutriSearchVisible=8;
+var NUTRI_PALIER=8;    // premier palier
+var NUTRI_PLUS=20;     // resultats ajoutes a chaque deroulement
+function itemAlimentHTML(a){
+  var dot=a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
+  return '<div onclick="selectAliment(\''+jsq(a.n)+'\')" style="padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:6px;cursor:pointer;display:flex;align-items:center;gap:10px;"><span style="width:12px;height:12px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><span style="font-size:14px;color:var(--text);flex:1;">'+a.n+'</span><span style="font-size:12px;color:var(--text3);">'+a.kcal+' kcal</span></div>';
+}
+function renderNutriSuggestions(){
+  var sug=document.getElementById('nutri-suggestions'); if(!sug) return;
+  var found=nutriSearchAll;
+  if(!found.length){ sug.innerHTML='<div style="color:var(--text3);font-size:13px;padding:8px 0;">Aucun r\u00e9sultat pour "'+nutriSearchQuery+'"</div>'; return; }
+  var n=Math.min(nutriSearchVisible, found.length);
+  var html=found.slice(0,n).map(itemAlimentHTML).join('');
+  var reste=found.length-n;
+  if(reste>0){
+    var lot=Math.min(NUTRI_PLUS, reste);
+    html+='<div onclick="deployerNutri()" style="padding:11px 14px;text-align:center;background:var(--card2);border:1px dashed var(--border);border-radius:10px;margin-bottom:6px;cursor:pointer;font-size:13px;font-weight:700;color:var(--title);">\u25BC Voir plus ('+reste+' autres)</div>';
+  }
+  if(n>NUTRI_PALIER){
+    html+='<div onclick="replierNutri()" style="padding:9px 14px;text-align:center;background:transparent;border:none;margin-bottom:4px;cursor:pointer;font-size:12px;font-weight:700;color:var(--text3);">\u25B2 R\u00e9duire</div>';
+  }
+  sug.innerHTML=html;
+}
+function deployerNutri(){ nutriSearchVisible+=NUTRI_PLUS; renderNutriSuggestions(); }
+function replierNutri(){ nutriSearchVisible=NUTRI_PALIER; renderNutriSuggestions();
+  var sug=document.getElementById('nutri-suggestions'); if(sug&&sug.scrollIntoView) sug.scrollIntoView({block:'nearest'});
 }
 function selectAliment(nom){
   var a=ALIMENTS.find(function(x){return x.n===nom;});
