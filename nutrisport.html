@@ -576,6 +576,22 @@ input#pas-input::placeholder{color:var(--text3);opacity:.4;}
 .jauge-marker{position:absolute;top:0;width:2px;height:100%;background:rgba(255,255,255,.45);border-radius:1px;}
 .jauge-pct{font-size:10px;font-weight:700;margin-left:4px;}
 
+
+/* ===== Courbe d'insuline estimee ===== */
+.ins-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.ins-title{font-family:'Banana',sans-serif;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--title);}
+.ins-info{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;font-size:14px;cursor:pointer;}
+#ins-chart svg{display:block;width:100%;height:auto;}
+.ins-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:11px;color:var(--text3);}
+.ins-legend span{display:inline-flex;align-items:center;gap:6px;}
+.ins-sw{display:inline-block;width:14px;height:8px;border-radius:2px;}
+.ins-sw-curve{height:3px;background:var(--title);}
+.ins-sw-dig{background:rgba(245,165,36,.55);}
+.ins-sw-win{background:rgba(53,208,143,.6);}
+.ins-sw-wo{background:var(--text2);height:3px;}
+.ins-conseil{margin-top:10px;font-size:13px;line-height:1.5;color:var(--text);background:var(--bg);border-radius:10px;padding:10px 12px;}
+.ins-conseil strong{color:var(--title);}
+.ins-explic{margin-top:8px;font-size:12px;line-height:1.55;color:var(--text2);}
 /* =====================================================================
    FINITIONS iOS & LISIBILITE (v4)
    ===================================================================== */
@@ -828,6 +844,26 @@ input,select,textarea{caret-color:var(--title);}
     <div id="jour-bilan-global" style="margin-top:8px;padding:7px 10px;border-radius:9px;font-size:11px;font-weight:600;text-align:center;display:none;"></div>
   </div>
   <div id="j-bilan" class="bilan-card" style="display:none;"></div>
+  <!-- COURBE D'INSULINE ESTIMEE + FENETRE D'ENTRAINEMENT -->
+  <div class="card" id="j-insuline" style="margin-bottom:10px;">
+    <div class="ins-hd">
+      <div class="ins-title">Courbe d'insuline estim&#233;e</div>
+      <button class="ins-info" onclick="toggleInsInfo()" aria-label="Comment c'est calcul&#233;">?</button>
+    </div>
+    <div id="ins-chart"></div>
+    <div class="ins-legend">
+      <span><i class="ins-sw ins-sw-curve"></i>R&#233;ponse estim&#233;e</span>
+      <span><i class="ins-sw ins-sw-dig"></i>Digestion</span>
+      <span><i class="ins-sw ins-sw-win"></i>Fen&#234;tre sport</span>
+      <span><i class="ins-sw ins-sw-wo"></i>S&#233;ance</span>
+    </div>
+    <div id="ins-conseil" class="ins-conseil"></div>
+    <div id="ins-explic" class="ins-explic" style="display:none;">
+      Estimation &#224; partir de ce que tu as not&#233; (glucides nets, prot&#233;ines, lipides et fibres) et de l'heure de chaque aliment&nbsp;: ce n'est pas une mesure. Les lipides et les fibres ralentissent et aplatissent le pic, les prot&#233;ines y contribuent un peu.<br><br>
+      <strong>Fen&#234;tre sport</strong>&nbsp;: de 1&nbsp;h &#224; 3&nbsp;h apr&#232;s un repas avec glucides et prot&#233;ines, l'estomac est l&#233;ger et l'&#233;nergie disponible. Juste apr&#232;s un gros repas (zone digestion), la s&#233;ance est souvent moins confortable.<br><br>
+      Pour la perte de gras, ces pics ne changent pas le r&#233;sultat&nbsp;: c'est le total de la journ&#233;e qui compte. Cette courbe sert &#224; bien placer tes repas autour de tes s&#233;ances.
+    </div>
+  </div>
   <!-- PAS -->
   <div class="card pas-card">
     <div class="pas-hd">&#128094; Pas du jour</div>
@@ -1134,7 +1170,7 @@ input,select,textarea{caret-color:var(--title);}
     <div class="modal-title" id="maa-title">Ajouter au journal <button class="modal-close" onclick="hideModal('modal-add-aliment')">&#10005;</button></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div><label>Quantit&#233; (g)</label><input type="number" id="maa-qty" value="100" min="1" max="2000" oninput="maaUpdate()" /></div>
-      <div><label>Repas</label><select id="maa-repas"><option>Petit-d&#233;jeuner</option><option>D&#233;jeuner</option><option>Collation</option><option>D&#238;ner</option></select></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label>Heure</label><input type="time" id="maa-heure" step="300"/></div><div><label>Repas</label><select id="maa-repas"><option>Petit-d&#233;jeuner</option><option>D&#233;jeuner</option><option>Collation</option><option>D&#238;ner</option></select></div></div>
       <div id="maa-preview" style="background:var(--bg);border-radius:10px;padding:10px 12px;">
         <div style="font-size:12px;color:var(--text3);">Pour <span id="maa-q-label">100</span>g :</div>
         <div style="font-size:14px;font-weight:600;color:var(--text);margin-top:4px;" id="maa-vals"></div>
@@ -2762,7 +2798,8 @@ function obFinish(){
   startApp();
 }
 function startApp(){document.getElementById('onboarding').style.display='none';document.getElementById('app').style.display='block';document.getElementById('main-nav').style.display='flex';initApp();}
-(function(){try{if(profil)startApp();}catch(e){console.log("init error",e);}})();
+// Demarrage apres le chargement complet du script (toutes les constantes definies)
+window.addEventListener('DOMContentLoaded',function(){try{if(profil)startApp();}catch(e){console.log("init error",e);}});
 
 // ===================== INIT =====================
 function initApp(){
@@ -3216,7 +3253,7 @@ function addPlatJournal(){
   var nom=document.getElementById('plat-nom').value.trim()||'Mon plat';
   var tot=platCalcTotaux();var feu=platGetFeu();
   var today=todayKey();if(!journal[today]) journal[today]=[];
-  journal[today].push({nom:nom+' (plat)',qty:tot.g,repas:'Déjeuner',feu:feu,kcal:tot.kcal,prot:tot.prot,lip:tot.lip,gluc:tot.gluc,estPlat:true});
+  journal[today].push({t:Date.now(),nom:nom+' (plat)',qty:tot.g,repas:'Déjeuner',feu:feu,kcal:tot.kcal,prot:tot.prot,lip:tot.lip,gluc:tot.gluc,estPlat:true});
   localStorage.setItem('ns_journal',JSON.stringify(journal));
   toast(nom+' ajouté au journal ✅');renderJournal();
 }
@@ -3279,7 +3316,7 @@ function openAddAliment(){
   if(!currentAliment) return;
   var qty=Math.round(currentQty)||100; // toujours en grammes, meme en mode portion
   document.getElementById('maa-title').textContent=currentAliment.n;
-  document.getElementById('maa-qty').value=qty;maaUpdate();showModal('modal-add-aliment');
+  document.getElementById('maa-qty').value=qty;var _n=new Date();document.getElementById('maa-heure').value=('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2);var _rs=document.getElementById('maa-repas');if(_rs)_rs.value=repasActuel();maaUpdate();showModal('modal-add-aliment');
 }
 function maaUpdate(){
   if(!currentAliment) return;
@@ -3292,14 +3329,143 @@ function confirmAddAliment(){
   var qty=+document.getElementById('maa-qty').value||100;var repas=document.getElementById('maa-repas').value;
   var today=todayKey();if(!journal[today]) journal[today]=[];
   var r=qty/100;
-  journal[today].push({nom:currentAliment.n,qty:qty,repas:repas,feu:currentAliment.feu,kcal:Math.round(currentAliment.kcal*r),prot:Math.round(currentAliment.prot*r*10)/10,lip:Math.round(currentAliment.lip*r*10)/10,gluc:Math.round(currentAliment.gluc*r*10)/10});
+  journal[today].push({t:heureVersTs(document.getElementById('maa-heure').value),nom:currentAliment.n,qty:qty,repas:repas,feu:currentAliment.feu,kcal:Math.round(currentAliment.kcal*r),prot:Math.round(currentAliment.prot*r*10)/10,lip:Math.round(currentAliment.lip*r*10)/10,gluc:Math.round(currentAliment.gluc*r*10)/10,fib:Math.round((currentAliment.fib||0)*r*10)/10});
   localStorage.setItem('ns_journal',JSON.stringify(journal));
   hideModal('modal-add-aliment');toast(currentAliment.n+' ajouté au journal ✅');renderJournal();
+}
+
+
+// ===================== COURBE D'INSULINE ESTIMEE =====================
+// Modele indicatif (pas une mesure) : chaque aliment produit une reponse en
+// "bosse" (forme gamma) dont la hauteur depend des glucides nets et un peu des
+// proteines, et dont le pic est retarde/aplati par les lipides et les fibres.
+var HEURE_DEFAUT_REPAS={'Petit-déjeuner':8*60,'Déjeuner':12*60+30,'Collation':16*60+30,'Dîner':20*60};
+function heureVersTs(hhmm){
+  var d=new Date(); if(!hhmm||!/^\d{1,2}:\d{2}$/.test(hhmm)) return d.getTime();
+  var p=hhmm.split(':'); d.setHours(+p[0],+p[1],0,0); return d.getTime();
+}
+function minutesDuJour(ts){ var d=new Date(ts); return d.getHours()*60+d.getMinutes(); }
+function entreeMinute(e){
+  if(e && e.t) return minutesDuJour(e.t);
+  return HEURE_DEFAUT_REPAS.hasOwnProperty(e&&e.repas)?HEURE_DEFAUT_REPAS[e.repas]:12*60;
+}
+function fmtHM(m){ m=Math.max(0,Math.min(24*60-1,Math.round(m))); return Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2); }
+function reponseAliment(e){
+  var g=Math.max(0,(+e.gluc||0)-(+e.fib||0)), p=+e.prot||0, l=+e.lip||0, f=+e.fib||0;
+  var charge=g+0.35*p;                                  // ~ glucides + part insulinogene des proteines
+  var pic=Math.min(95, 30+0.6*l+1.5*f+(g>60?10:0));     // minutes jusqu'au pic
+  var aplat=1/(1+0.012*l+0.02*f);                       // lipides/fibres aplatissent
+  return {charge:charge*aplat, pic:pic};
+}
+function courbeInsuline(items, debut, fin, pas){
+  var pts=[]; var reps=items.map(function(e){ var r=reponseAliment(e); r.m=entreeMinute(e); return r; });
+  for(var m=debut;m<=fin;m+=pas){
+    var v=0;
+    reps.forEach(function(r){ var dt=m-r.m; if(dt<=0||r.charge<=0) return; var x=dt/r.pic; v+=r.charge*x*Math.exp(1-x); });
+    pts.push({m:m,v:v});
+  }
+  return pts;
+}
+// Regroupe les aliments notes a moins de 40 min d'intervalle en "repas"
+function repasDuJour(items){
+  var arr=items.map(function(e){return {m:entreeMinute(e),e:e};}).sort(function(a,b){return a.m-b.m;});
+  var out=[];
+  arr.forEach(function(x){
+    var last=out[out.length-1];
+    if(last && x.m-last.fin<=40){ last.fin=x.m; last.items.push(x.e); }
+    else out.push({debut:x.m,fin:x.m,items:[x.e]});
+  });
+  out.forEach(function(r){
+    var t={kcal:0,gluc:0,prot:0,lip:0};
+    r.items.forEach(function(e){ t.kcal+=+e.kcal||0; t.gluc+=+e.gluc||0; t.prot+=+e.prot||0; t.lip+=+e.lip||0; });
+    r.tot=t;
+    r.digFin=r.fin+(t.kcal>=600?90:t.kcal>=350?60:30);
+    r.carbure=(t.gluc>=25&&t.prot>=15);
+    r.fenetre=(t.kcal>=150)?[Math.max(r.fin+60,r.digFin), r.fin+(r.carbure?180:150)+(t.kcal>=600?30:0)]:null;
+  });
+  // une fenetre s'arrete quand le repas suivant commence
+  out.forEach(function(r,i){
+    var suiv=out[i+1];
+    if(r.fenetre && suiv && suiv.debut<r.fenetre[1]) r.fenetre[1]=suiv.debut;
+    if(r.fenetre && r.fenetre[1]-r.fenetre[0]<30) r.fenetre=null;
+  });
+  return out;
+}
+function plagesSeancesJour(){
+  var k=todayKey(); var out=[];
+  (typeof workouts!=='undefined'?workouts:[]).forEach(function(w){
+    if(!w||!w.ts) return; var d=new Date(w.ts);
+    if(d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()!==k) return;
+    var fin=minutesDuJour(w.ts); out.push({debut:Math.max(0,fin-Math.round((w.duree||3600)/60)),fin:fin,nom:w.nom});
+  });
+  return out;
+}
+function toggleInsInfo(){ var el=document.getElementById('ins-explic'); if(el) el.style.display=el.style.display==='none'?'block':'none'; }
+function renderInsuline(){
+  var box=document.getElementById('ins-chart'); if(!box) return;
+  var items=(journal[todayKey()]||[]);
+  var maintenant=minutesDuJour(Date.now());
+  var D=6*60, F=24*60, W=340, H=150, padL=8, padR=8, padT=12, padB=24;
+  var repas=repasDuJour(items), seances=plagesSeancesJour();
+  var pts=courbeInsuline(items, D, F, 5);
+  var vmax=Math.max(40, pts.reduce(function(a,p){return Math.max(a,p.v);},0)*1.15);
+  function X(m){ return padL+(Math.max(D,Math.min(F,m))-D)/(F-D)*(W-padL-padR); }
+  function Y(v){ return padT+(1-v/vmax)*(H-padT-padB); }
+  var g='';
+  // zones : digestion puis fenetres
+  repas.forEach(function(r){
+    if(r.fenetre) g+='<rect x="'+X(r.fenetre[0])+'" y="'+padT+'" width="'+Math.max(0,X(r.fenetre[1])-X(r.fenetre[0]))+'" height="'+(H-padT-padB)+'" fill="rgba(53,208,143,.38)" rx="3"/>';
+  });
+  repas.forEach(function(r){
+    g+='<rect x="'+X(r.debut)+'" y="'+padT+'" width="'+Math.max(0,X(r.digFin)-X(r.debut))+'" height="'+(H-padT-padB)+'" fill="rgba(245,165,36,.30)" rx="3"/>';
+  });
+  // graduations horaires
+  for(var h=6;h<=24;h+=3){
+    var x=X(h*60);
+    g+='<line x1="'+x+'" y1="'+padT+'" x2="'+x+'" y2="'+(H-padB)+'" stroke="var(--border)" stroke-width=".5"/>';
+    g+='<text x="'+x+'" y="'+(H-8)+'" font-size="10" fill="var(--text3)" text-anchor="'+(h===6?'start':h===24?'end':'middle')+'">'+h+'h</text>';
+  }
+  // courbe
+  if(items.length){
+    var d='M'+pts.map(function(p){return X(p.m).toFixed(1)+' '+Y(p.v).toFixed(1);}).join(' L');
+    g+='<path d="'+d+' L'+X(F)+' '+Y(0)+' L'+X(D)+' '+Y(0)+' Z" fill="var(--title)" opacity=".12"/>';
+    g+='<path d="'+d+'" fill="none" stroke="var(--title)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+  }
+  // repas (points) et seances (barres)
+  repas.forEach(function(r){ g+='<circle cx="'+X(r.debut)+'" cy="'+(H-padB)+'" r="3.5" fill="var(--title)"/>'; });
+  seances.forEach(function(s){ g+='<rect x="'+X(s.debut)+'" y="'+(H-padB-5)+'" width="'+Math.max(3,X(s.fin)-X(s.debut))+'" height="5" rx="2" fill="var(--text2)"/>'; });
+  // maintenant
+  if(maintenant>=D){ var xn=X(maintenant); g+='<line x1="'+xn+'" y1="'+(padT-4)+'" x2="'+xn+'" y2="'+(H-padB)+'" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3"/><text x="'+Math.min(W-padR-2,Math.max(padL+18,xn))+'" y="'+(padT-2)+'" font-size="10" fill="var(--text2)" text-anchor="middle">maintenant</text>'; }
+  if(!items.length) g+='<text x="'+(W/2)+'" y="'+(H/2)+'" font-size="12" fill="var(--text3)" text-anchor="middle">Note tes repas pour voir ta courbe</text>';
+  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Courbe d\'insuline estimée sur la journée">'+g+'</svg>';
+  document.getElementById('ins-conseil').innerHTML=conseilFenetre(repas, seances, maintenant);
+}
+function conseilFenetre(repas, seances, now){
+  var aVenir=repas.filter(function(r){return r.debut>now;})[0];
+  repas=repas.filter(function(r){return r.debut<=now;});
+  if(!repas.length) return (aVenir?'Prochain repas prévu à '+fmtHM(aVenir.debut)+'. ':'Aucun repas noté pour l’instant. ')+'Pour une séance confortable, mange un repas <strong>glucides + protéines 1 h à 3 h avant</strong>.';
+  var dernier=repas[repas.length-1];
+  var depuis=now-dernier.fin;
+  var seanceFaite=seances.some(function(s){return s.fin<=now;});
+  var finSeance=seances.length?Math.max.apply(null,seances.map(function(s){return s.fin;})):null;
+  // apres la seance : priorite au repas proteine
+  if(finSeance!==null && now-finSeance>=0 && now-finSeance<=180){
+    var mangeApres=repas.some(function(r){return r.debut>=finSeance && r.tot.prot>=20;});
+    if(!mangeApres) return 'Séance terminée à '+fmtHM(finSeance)+' : vise un <strong>repas avec 30 à 40 g de protéines</strong> et des glucides dans les 2 h.';
+  }
+  if(dernier.tot.kcal<150 && dernier.tot.gluc>=15 && now-dernier.fin<=90) return 'Collation légère prise à '+fmtHM(dernier.debut)+' : <strong>tu peux t’entraîner maintenant</strong>, c’est un bon carburant rapide.';
+  if(now<dernier.digFin) return 'Digestion en cours (repas de '+fmtHM(dernier.debut)+'). Meilleure fenêtre pour t’entraîner : <strong>'+(dernier.fenetre?fmtHM(dernier.fenetre[0])+' – '+fmtHM(dernier.fenetre[1]):'après '+fmtHM(dernier.digFin))+'</strong>.';
+  if(dernier.fenetre && now>=dernier.fenetre[0] && now<=dernier.fenetre[1])
+    return (dernier.carbure?'✅ ':'')+'Tu es dans une <strong>bonne fenêtre pour t’entraîner</strong>, jusqu’à '+fmtHM(dernier.fenetre[1])+'.'+(dernier.carbure?'':' Ton dernier repas était léger en glucides ou en protéines : une banane ou un yaourt peut aider.');
+  if(dernier.fenetre && now<dernier.fenetre[0]) return 'Prochaine fenêtre sport : <strong>'+fmtHM(dernier.fenetre[0])+' – '+fmtHM(dernier.fenetre[1])+'</strong>.';
+  if(depuis>=240 && !seanceFaite) return 'Dernier repas il y a '+Math.floor(depuis/60)+' h. Si tu t’entraînes, prends une <strong>collation glucides + protéines 60 à 90 min avant</strong> (ex. banane + skyr).';
+  return 'Fenêtre du dernier repas passée. Avant ta prochaine séance : <strong>glucides + protéines 1 h à 3 h avant</strong>.';
 }
 
 // ===================== JOURNAL =====================
 function renderJournal(){
   renderJournalHero();
+  try{ renderInsuline(); }catch(e){ console.warn('insuline', e); }
   var today=todayKey(); var items=journal[today]||[];
   var totalKcal=0,totalProt=0,totalLip=0,totalGluc=0,totalFib=0;
   items.forEach(function(i){
@@ -5093,7 +5259,7 @@ function ajouterSuggestion(){
   var k=todayKey();
   if(!journal[k]) journal[k]=[];
   suggCourante.items.forEach(function(x){
-    journal[k].push({
+    journal[k].push({t:Date.now(),
       nom:x.a.n, qty:x.q, repas:suggCourante.repas, feu:x.a.feu,
       kcal:Math.round(x.a.kcal*x.q/100),
       prot:Math.round(x.a.prot*x.q/100*10)/10,
@@ -5134,7 +5300,7 @@ function loggerPlat(i){
   var k=todayKey();
   if(!journal[k]) journal[k]=[];
   var t=r.totaux||{};
-  journal[k].push({
+  journal[k].push({t:Date.now(),
     nom:r.nom, qty:Math.round((r.ingredients||[]).reduce(function(s,x){return s+(+x.qty||0);},0)),
     repas:repasActuel(), feu:r.feu||'vert',
     kcal:Math.round(t.kcal||0), prot:Math.round((t.prot||0)*10)/10,
