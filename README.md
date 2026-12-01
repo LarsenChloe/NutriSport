@@ -11,6 +11,7 @@ Application web (PWA) de suivi **nutrition + musculation**, pensée pour l'iPhon
 - **Journal**
   - Anneau calorique, macros (protéines, lipides, glucides, fibres) et bilan énergétique du jour.
   - Hydratation, pas, courbe de poids et bilan des 7 derniers jours.
+  - Courbe d'insuline estimée selon l'heure des repas, avec zones de digestion et fenêtres d'entraînement conseillées (estimation indicative, pas une mesure).
 - **Sport**
   - Routines avec supersets, séances chronométrées, temps de repos et historique.
   - Estimation des calories dépensées (MET par type d'exercice).
