@@ -274,6 +274,9 @@ input.wset-in::placeholder{color:var(--text3);font-weight:400;font-size:12px;}
 .sg-nom{flex:1;min-width:0;color:var(--text);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .sg-q{color:var(--text3);font-size:11px;flex-shrink:0;}
 .sg-k{color:var(--title);font-weight:800;min-width:40px;text-align:right;flex-shrink:0;font-size:12px;}
+.sg-titre{font-size:14px;font-weight:800;color:var(--text);margin:-4px 0 6px;}
+.sg-sub{font-size:11px;color:var(--text3);margin:14px 0 6px;font-weight:700;}
+.sg-chip{display:block;width:100%;text-align:left;margin-bottom:6px;padding:9px 11px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}
 .sg-tot{font-size:11px;color:var(--text2);margin-top:10px;padding-top:9px;border-top:1px solid var(--border);font-weight:700;}
 
 /* MES PLATS */
@@ -5531,88 +5534,174 @@ function renderSuggSeg(){
 }
 function setSuggRepas(id){ suggRepas=id; renderSuggSeg(); suggererRepas(); }
 
-// --- Construction d'une assiette coherente ---
-// Une assiette = 1 source de proteines + 1 source de glucides + 1 legume
-// (+ 1 matiere grasse si le budget lipides le permet). Rien d'aleatoire dans
-// la structure : seul le choix dans chaque famille varie.
-var FAM = {
-  prot:   ['viande','poisson','oeuf','laitier'],
-  gluc:   ['feculent'],
-  legume: ['legume'],
-  gras:   ['oleagineux']
+// --- Assiettes types (halal, realistes) ---
+// Chaque assiette : [nom affiche, [[aliment, grammes de base, role], ...]]
+// role 'p' = source de proteines (ajustee pour viser les proteines du repas)
+//      'g' = feculent / fruit (ajuste pour viser les kcal du repas)
+//      'f' = quantite fixe (legumes, assaisonnement)
+var ASSIETTES={
+  petitdej:[
+    ['Skyr, flocons d\u2019avoine et fruits rouges',[["Skyr nature",250,'p'],["Flocons d'avoine",50,'g'],["Fruits rouges surgelés",100,'f']]],
+    ['Omelette, pain complet et tomate',[["Oeuf entier",150,'p'],["Pain complet",60,'g'],["Tomate",100,'f']]],
+    ['Fromage blanc, flocons et banane',[["Fromage blanc 0%",250,'p'],["Flocons d'avoine",40,'g'],["Banane",100,'g']]],
+    ['Porridge prot\u00e9in\u00e9 (whey) et myrtilles',[["Flocons d'avoine",60,'g'],["Lait d'avoine",250,'f'],["Whey isolate (poudre)",30,'p'],["Myrtilles",80,'f']]],
+    ['Tartines complètes, œufs et cottage cheese',[["Pain complet",70,'g'],["Oeuf entier",100,'p'],["Cottage cheese (nature)",100,'p'],["Kiwi",100,'f']]]
+  ],
+  dej:[
+    ['Poulet, riz basmati et brocoli',[["Poulet (blanc grillé)",150,'p'],["Riz basmati (cuit)",200,'g'],["Brocoli (cuit)",150,'f'],["Huile d'olive",5,'f']]],
+    ['P\u00e2tes compl\u00e8tes bolognaise (b\u0153uf 5 %)',[["Boeuf (haché 5%)",150,'p'],["Pâtes complètes (cuites)",200,'g'],["Tomate",100,'f'],["Courgette",150,'f']]],
+    ['Salade de thon, riz complet et tomates',[["Thon (naturel, boîte)",130,'p'],["Riz complet (cuit)",180,'g'],["Salade verte",80,'f'],["Tomates cerises",100,'f'],["Huile d'olive",10,'f']]],
+    ['Dinde, patate douce et haricots verts',[["Dinde (escalope)",160,'p'],["Patate douce (cuite)",250,'g'],["Haricots verts (cuits)",150,'f']]],
+    ['Wrap poulet crudit\u00e9s',[["Wrap (tortilla de blé)",60,'g'],["Poulet (blanc grillé)",130,'p'],["Salade verte",40,'f'],["Tomate",60,'f'],["Fromage blanc 0%",40,'f']]],
+    ['Poulet, pois chiches, poivron et feta',[["Poulet (blanc grillé)",120,'p'],["Pois chiches (cuits)",150,'g'],["Poivron rouge",100,'f'],["Feta allégée",30,'f']]]
+  ],
+  col:[
+    ['Skyr et banane',[["Skyr nature",200,'p'],["Banane",100,'g']]],
+    ['Shaker whey au lait d\u2019avoine',[["Whey isolate (poudre)",30,'p'],["Lait d'avoine",250,'g']]],
+    ['Fromage blanc et amandes',[["Fromage blanc 0%",200,'p'],["Amandes",15,'f'],["Pomme",100,'g']]],
+    ['Cottage cheese et pomme',[["Cottage cheese (nature)",150,'p'],["Pomme",150,'g']]],
+    ['Quark et fruits rouges',[["Quark (nature)",250,'p'],["Fruits rouges surgelés",100,'g']]]
+  ],
+  diner:[
+    ['Saumon, patate douce et haricots verts',[["Saumon (grillé)",130,'p'],["Patate douce (cuite)",200,'g'],["Haricots verts (cuits)",150,'f']]],
+    ['Hauts de cuisse \u00e0 l\u2019air fryer, pommes de terre et courgettes',[["Poulet (haut de cuisse)",150,'p'],["Pomme de terre (cuite)",250,'g'],["Courgette",200,'f']]],
+    ['Cabillaud, riz basmati et \u00e9pinards',[["Cabillaud",180,'p'],["Riz basmati (cuit)",180,'g'],["Épinards (cuits à la vapeur)",150,'f'],["Huile d'olive",10,'f']]],
+    ['Steak, quinoa et poivrons',[["Boeuf (steak maigre)",150,'p'],["Quinoa (cuit)",180,'g'],["Poivron rouge",150,'f']]],
+    ['Crevettes saut\u00e9es, riz et petits pois',[["Crevettes",180,'p'],["Riz basmati (cuit)",180,'g'],["Petits pois surgelés (cuits)",80,'f'],["Poivron rouge",100,'f']]],
+    ['Omelette aux champignons, pain complet et salade',[["Oeuf entier",150,'p'],["Champignons",100,'f'],["Pain complet",50,'g'],["Salade verte",80,'f']]],
+    ['Dinde, semoule, carottes et pois chiches',[["Dinde (blanc)",150,'p'],["Semoule (cuite)",180,'g'],["Carottes",120,'f'],["Pois chiches (cuits)",60,'f']]]
+  ]
 };
+// Complements simples quand il manque des proteines
+var COMPLEMENTS=[["Skyr nature",11,'Skyr'],["Whey isolate (poudre)",90,'Shaker whey'],["Thon (naturel, boîte)",25,'Thon (boîte)'],["Oeuf entier",13,'Œufs']];
 
+function alimentParNom(n){ return ALIMENTS.find(function(a){ return a.n===n; })||null; }
+function arrondiQ(q){ return q<40 ? Math.max(5,Math.round(q/5)*5) : Math.round(q/10)*10; }
+function totauxPlat(plat){
+  var T={kcal:0,prot:0,lip:0,gluc:0,fib:0};
+  plat.forEach(function(x){
+    T.kcal+=x.a.kcal*x.q/100; T.prot+=x.a.prot*x.q/100;
+    T.lip+=x.a.lip*x.q/100;   T.gluc+=x.a.gluc*x.q/100; T.fib+=(x.a.fib||0)*x.q/100;
+  });
+  return T;
+}
+// Ajuste une assiette : les proteines visent protVisee, les feculents comblent le budget kcal
+function ajusterAssiette(tpl, budget, protVisee){
+  var plat=[];
+  for(var i=0;i<tpl[1].length;i++){
+    var c=tpl[1][i], a=alimentParNom(c[0]);
+    if(!a) return null;
+    plat.push({a:a, q:c[1], role:c[2]});
+  }
+  // Deux passes proteines puis feculents, avec des portions plafonnees (0,8 a 1,5x et 0,4 a 1,6x la base)
+  var base=plat.map(function(x){ return x.q; });
+  function passe(){
+    var T=totauxPlat(plat), protP=0;
+    plat.forEach(function(x){ if(x.role==='p') protP+=x.a.prot*x.q/100; });
+    if(protP>0){
+      var fp=(protVisee-(T.prot-protP))/protP;
+      plat.forEach(function(x,i){ if(x.role==='p') x.q=Math.max(base[i]*0.8, Math.min(base[i]*1.5, x.q*fp)); });
+    }
+    T=totauxPlat(plat);
+    var kG=0; plat.forEach(function(x){ if(x.role==='g') kG+=x.a.kcal*x.q/100; });
+    if(kG>0){
+      var fg=(budget-(T.kcal-kG))/kG;
+      plat.forEach(function(x,i){ if(x.role==='g') x.q=Math.max(base[i]*0.4, Math.min(base[i]*1.6, x.q*fg)); });
+    }
+  }
+  passe(); passe();
+  plat.forEach(function(x){ x.q=(x.a.n==='Oeuf entier')?Math.min(200,Math.max(50,Math.round(x.q/50)*50)):arrondiQ(x.q); });
+  var T=totauxPlat(plat);
+  var score=Math.abs(T.kcal-budget)+4*Math.abs(T.prot-protVisee);
+  return {nom:tpl[0], plat:plat, T:T, score:score};
+}
+
+var suggListe=[], suggIdx=0, suggCle='';
 function suggererRepas(){
   var out=document.getElementById('sugg-result'); if(!out) return;
   var r=resteDuJour();
   var def=REPAS_SUGG.find(function(x){return x[0]===suggRepas;})||REPAS_SUGG[3];
   // Budget du repas : ce qu'il reste, plafonne a la part habituelle du repas
   var budget=Math.max(150, Math.min(r.kcal>0?r.kcal:400, Math.round(r.cibleKcal*def[3])));
-  var protVisee=Math.max(10, Math.round((r.prot>0?r.prot:20)*0.45));
-
-  function pool(cats){
-    return ALIMENTS.filter(function(a){
-      if(cats.indexOf(a.cat)<0) return false;
-      if(a.feu==='rouge') return false;
-      return a.kcal>20;
-    });
+  var protMax=(suggRepas==='col')?25:45;
+  var protVisee=Math.max(15, Math.min(protMax, r.prot>0?r.prot:20));
+  // Classement des assiettes (on reclasse si le repas ou le budget change)
+  var cle=suggRepas+'|'+budget+'|'+protVisee;
+  if(cle!==suggCle){
+    suggListe=(ASSIETTES[suggRepas]||[]).map(function(t){ return ajusterAssiette(t,budget,protVisee); })
+      .filter(Boolean).sort(function(x,y){ return x.score-y.score; });
+    suggIdx=0; suggCle=cle;
+  } else {
+    suggIdx=(suggIdx+1)%Math.max(1,suggListe.length);
   }
-  function tirer(cats){
-    var p=pool(cats);
-    if(!p.length) return null;
-    return p[Math.floor(Math.random()*p.length)];
-  }
-
-  var aProt=tirer(FAM.prot), aGluc=tirer(FAM.gluc), aLeg=tirer(FAM.legume);
-  if(!aProt||!aGluc||!aLeg){ out.innerHTML='<div class="conseil conseil-orange">Pas assez d\'aliments pour composer une assiette.</div>'; return; }
-
-  // Quantites : la proteine couvre l'objectif proteique, les glucides comblent
-  // le reste du budget, le legume est fixe (portion standard).
-  var qProt=Math.max(60, Math.min(250, Math.round(protVisee/Math.max(aProt.prot,1)*100/10)*10));
-  var kcalProt=aProt.kcal*qProt/100;
-  var qLeg=150;
-  var kcalLeg=aLeg.kcal*qLeg/100;
-  var reste=budget-kcalProt-kcalLeg;
-  var qGluc=Math.max(30, Math.min(300, Math.round(reste/Math.max(aGluc.kcal,1)*100/10)*10));
-
-  var plat=[{a:aProt,q:qProt},{a:aGluc,q:qGluc},{a:aLeg,q:qLeg}];
-  // Matiere grasse seulement s'il reste de la marge
-  var tot0=plat.reduce(function(s,x){return s+x.a.kcal*x.q/100;},0);
-  if(budget-tot0>90){
-    var aGras=tirer(FAM.gras);
-    if(aGras) plat.push({a:aGras,q:15});
-  }
-
-  var T={kcal:0,prot:0,lip:0,gluc:0,fib:0};
-  plat.forEach(function(x){
-    T.kcal+=x.a.kcal*x.q/100; T.prot+=x.a.prot*x.q/100;
-    T.lip+=x.a.lip*x.q/100;   T.gluc+=x.a.gluc*x.q/100; T.fib+=(x.a.fib||0)*x.q/100;
-  });
+  if(!suggListe.length){ out.innerHTML='<div class="conseil conseil-orange">Pas d\'assiette disponible pour ce repas.</div>'; return; }
+  var choix=suggListe[suggIdx];
+  var plat=choix.plat, T=choix.T;
   ['kcal','prot','lip','gluc','fib'].forEach(function(k){ T[k]=Math.round(T[k]*(k==='kcal'?1:10))/(k==='kcal'?1:10); });
-
   suggCourante={repas:def[2], items:plat, tot:T};
 
   var ecart=T.kcal-budget;
   var lignes=plat.map(function(x){
     var dot=x.a.feu==='vert'?'#35D08F':x.a.feu==='orange'?'#F5A524':'#F87171';
+    var unite=(x.a.n==='Oeuf entier')?' <span style="color:var(--text3);font-weight:500;">(\u2248'+Math.max(1,Math.round(x.q/50))+' \u0153uf'+(x.q>=75?'s':'')+')</span>':'';
     return '<div class="sg-row">'
       +'<span class="sg-dot" style="background:'+dot+';"></span>'
-      +'<span class="sg-nom">'+esc(x.a.n)+'</span>'
+      +'<span class="sg-nom">'+esc(x.a.n)+unite+'</span>'
       +'<span class="sg-q">'+x.q+' g</span>'
       +'<span class="sg-k">'+Math.round(x.a.kcal*x.q/100)+'</span>'
       +'</div>';
   }).join('');
 
+  // Plats enregistres qui rentrent dans le budget
+  var mesPlats=(recettes||[]).map(function(rc,i){ return {i:i, nom:rc.nom, k:Math.round((rc.totaux||{}).kcal||0), p:Math.round((rc.totaux||{}).prot||0)}; })
+    .filter(function(x){ return x.k>0 && x.k<=budget*1.15 && x.k>=budget*0.5; })
+    .sort(function(x,y){ return y.p-x.p; }).slice(0,3);
+  var blocPlats=mesPlats.length?('<div class="sg-sub">Tes plats qui rentrent dans ce budget</div>'
+    +mesPlats.map(function(x){ return '<button class="sg-chip" onclick="loggerPlat('+x.i+')">'+esc(x.nom)+' \u00b7 '+x.k+' kcal \u00b7 '+x.p+' g prot</button>'; }).join('')):'';
+
+  // Il manque des proteines sur la journee : complements simples
+  var manque=Math.round(r.prot);
+  var blocProt='';
+  // Seulement quand c'est utile : en fin de journee, ou quand les kcal restantes ne suffiront pas
+  // a couvrir les proteines avec des repas normaux (~8 kcal par g de proteines)
+  var tard=new Date().getHours()>=16;
+  if(manque>=15 && (tard || (r.kcal>0 && r.kcal<manque*8))){
+    var vise=Math.min(manque,30);
+    blocProt='<div class="sg-sub">Il te manque '+manque+' g de prot\u00e9ines aujourd\u2019hui. Compl\u00e9ment rapide :</div>'
+      +COMPLEMENTS.map(function(c){
+        var a=alimentParNom(c[0]); if(!a) return '';
+        var q=arrondiQ(vise/c[1]*100);
+        if(c[0]==='Oeuf entier') q=Math.max(100,Math.round(q/50)*50);
+        if(c[0]==='Thon (naturel, boîte)') q=Math.min(q,140);
+        var pr=Math.round(a.prot*q/100), kc=Math.round(a.kcal*q/100);
+        return '<button class="sg-chip" onclick="ajouterComplement(\''+c[0].replace(/'/g,"\\'")+'\','+q+')">'+c[2]+' '+q+' g \u00b7 +'+pr+' g prot \u00b7 '+kc+' kcal</button>';
+      }).join('');
+  }
+
   out.innerHTML='<div class="card sg-card">'
-    +'<div class="sg-hd">'+def[2]+' \u00b7 objectif '+budget+' kcal</div>'
+    +'<div class="sg-hd">'+def[2]+' \u00b7 objectif '+budget+' kcal \u00b7 ~'+protVisee+' g prot</div>'
+    +'<div class="sg-titre">'+esc(choix.nom)+'</div>'
     +lignes
     +'<div class="sg-tot">'+T.kcal+' kcal \u00b7 '+T.prot+' g prot \u00b7 '+T.gluc+' g gluc \u00b7 '+T.lip+' g lip'
-    +(Math.abs(ecart)>60?' <span style="color:#F5A524;">('+(ecart>0?'+':'')+Math.round(ecart)+')</span>':'')+'</div>'
+    +(ecart>80?' <span style="color:#F5A524;">(+'+Math.round(ecart)+')</span>':'')+'</div>'
+    +(ecart<-100?'<div class="sg-sub" style="margin-top:8px;font-weight:600;">Il te reste ~'+Math.round(-ecart)+' kcal sur ce repas : ajoute un fruit, un yaourt ou une poign\u00e9e d\u2019ol\u00e9agineux si tu as faim.</div>':'')
     +'<div style="display:flex;gap:8px;margin-top:11px;">'
-      +'<button class="btn btn-outline" style="flex:1;margin:0;" onclick="suggererRepas()">Autre id\u00e9e</button>'
+      +'<button class="btn btn-outline" style="flex:1;margin:0;" onclick="suggererRepas()">Autre id\u00e9e ('+(suggIdx+1)+'/'+suggListe.length+')</button>'
       +'<button class="btn btn-primary" style="flex:1;margin:0;" onclick="ajouterSuggestion()">Ajouter au journal</button>'
     +'</div>'
+    +blocPlats+blocProt
     +'</div>';
+}
+function ajouterComplement(nom,q){
+  var a=alimentParNom(nom); if(!a) return;
+  var k=todayKey(); if(!journal[k]) journal[k]=[];
+  journal[k].push({t:Date.now(), nom:a.n, qty:q, repas:repasActuel(), feu:a.feu,
+    kcal:Math.round(a.kcal*q/100), prot:Math.round(a.prot*q/100*10)/10, lip:Math.round(a.lip*q/100*10)/10,
+    gluc:Math.round(a.gluc*q/100*10)/10, fib:Math.round((a.fib||0)*q/100*10)/10});
+  localStorage.setItem('ns_journal',JSON.stringify(journal));
+  renderJournal(); renderReste(); renderQuickAdds();
+  suggCle=''; suggererRepas();
+  toast(a.n+' ajout\u00e9 \u2705');
 }
 
 var suggCourante=null;
