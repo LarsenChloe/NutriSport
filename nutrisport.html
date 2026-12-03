@@ -5479,6 +5479,14 @@ function renderPasTile(){
 
 var suggRepas='diner';   // repas vise par la suggestion
 
+// Ce qu'il reste a manger pour finir la journee dans la zone de deficit (ou de surplus).
+// Depense du jour = vie courante + pas saisis + seances enregistrees.
+function resteZone(consomme){
+  var z=zoneDeficit(), dep=depenseJour(todayKey());
+  var aMin=Math.round(dep-z.max-consomme), aMax=Math.round(dep-z.min-consomme);
+  return {dep:Math.round(dep), z:z, min:aMin, max:aMax, mid:Math.round((aMin+aMax)/2),
+          seance:sportKcalDay(todayKey())>0, pas:pasDuJour(todayKey())>0};
+}
 function resteDuJour(){
   var items=journal[todayKey()]||[];
   var kcal=0, prot=0, lip=0, gluc=0, fib=0;
@@ -5492,15 +5500,17 @@ function resteDuJour(){
     gluc:Math.round((mc.gluc-gluc)*10)/10,
     fib:Math.round((30-fib)*10)/10,
     consomme:Math.round(kcal), nbItems:items.length,
-    cibleKcal:cKcal, cibleProt:cProt
+    cibleKcal:cKcal, cibleProt:cProt,
+    zone:resteZone(kcal)
   };
 }
 
 function renderReste(){
   var el=document.getElementById('reste-card'); if(!el) return;
   var r=resteDuJour();
-  var depasse=r.kcal<0;
-  var col=depasse?'#F87171':(r.kcal<300?'#F5A524':'#35D08F');
+  var Z=r.zone;
+  var depasse=Z.max<0;                     // deja au-dela de la zone
+  var col=depasse?'#F87171':(Z.max<300?'#F5A524':'#35D08F');
   function jauge(lbl,reste,cible,unit,c){
     var pris=Math.max(0,cible-reste);
     var pct=cible>0?Math.min(100,Math.round(pris/cible*100)):0;
@@ -5510,11 +5520,16 @@ function renderReste(){
       +'</div>';
   }
   el.innerHTML=
-    '<div class="reste-hd">Il te reste aujourd\'hui</div>'
-    +'<div class="reste-big" style="color:'+col+';">'+(depasse?'+'+Math.abs(r.kcal):r.kcal)+'<span class="reste-unit">kcal</span></div>'
+    '<div class="reste-hd">\u00c0 manger pour ton objectif ('+zoneTxt(Z.z)+')</div>'
+    +'<div class="reste-big" style="color:'+col+';">'+(depasse?'0':(Math.max(0,Z.min)+'\u2013'+Z.max))+'<span class="reste-unit">kcal</span></div>'
     +'<div class="reste-sub">'+(depasse
-        ? 'Tu as d\u00e9pass\u00e9 ta limite de '+Math.abs(r.kcal)+' kcal.'
-        : (r.nbItems? r.consomme+' kcal consomm\u00e9es sur '+r.cibleKcal : 'Aucun repas enregistr\u00e9 pour l\'instant.'))+'</div>'
+        ? 'Tu es d\u00e9j\u00e0 au-del\u00e0 de ton objectif de '+Math.abs(Z.max)+' kcal pour aujourd\u2019hui.'
+        : 'D\u00e9pense estim\u00e9e '+Z.dep+' kcal \u2212 '+r.consomme+' consomm\u00e9es.'
+          +((!Z.seance&&estJourSeance(todayKey()))?' Ta s\u00e9ance n\u2019est pas encore enregistr\u00e9e : le chiffre montera quand tu l\u2019ajouteras.':'')
+          +(!Z.pas?' Pense \u00e0 saisir tes pas.':''))
+      +'<br>Limite d\u2019apport du jour : '+r.cibleKcal+' kcal (reste '+(r.kcal>=0?r.kcal:'d\u00e9pass\u00e9e de '+(-r.kcal))+').'
+      +((!depasse && Z.min>r.kcal+100)?' Ta d\u00e9pense du jour est plus haute que pr\u00e9vu : tu peux d\u00e9passer la limite et rester dans ton objectif. Si \u00e7a arrive souvent, augmente ton bonus jours de s\u00e9ance.':'')
+      +'</div>'
     +'<div class="reste-jauges">'
       +jauge('Prot\u00e9ines', r.prot, r.cibleProt, 'g', '#60A5FA')
       +jauge('Glucides', r.gluc, macrosCibles(todayKey()).gluc, 'g', '#A78BFA')
@@ -5627,7 +5642,8 @@ function suggererRepas(){
   var r=resteDuJour();
   var def=REPAS_SUGG.find(function(x){return x[0]===suggRepas;})||REPAS_SUGG[3];
   // Budget du repas : ce qu'il reste, plafonne a la part habituelle du repas
-  var budget=Math.max(150, Math.min(r.kcal>0?r.kcal:400, Math.round(r.cibleKcal*def[3])));
+  var resteObj=(r.zone&&r.zone.max>0)?r.zone.mid:(r.kcal>0?r.kcal:400);
+  var budget=Math.max(150, Math.min(resteObj, Math.round(r.cibleKcal*def[3])));
   var protMax=(suggRepas==='col')?25:45;
   var protVisee=Math.max(15, Math.min(protMax, r.prot>0?r.prot:20));
   // Classement des assiettes (on reclasse si le repas ou le budget change)
@@ -5670,7 +5686,7 @@ function suggererRepas(){
   // Seulement quand c'est utile : en fin de journee, ou quand les kcal restantes ne suffiront pas
   // a couvrir les proteines avec des repas normaux (~8 kcal par g de proteines)
   var tard=new Date().getHours()>=16;
-  if(manque>=15 && (tard || (r.kcal>0 && r.kcal<manque*8))){
+  if(manque>=15 && (tard || (resteObj>0 && resteObj<manque*8))){
     var vise=Math.min(manque,30);
     blocProt='<div class="sg-sub">Il te manque '+manque+' g de prot\u00e9ines aujourd\u2019hui. Compl\u00e9ment rapide :</div>'
       +COMPLEMENTS.map(function(c){
