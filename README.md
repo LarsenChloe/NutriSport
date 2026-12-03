@@ -21,10 +21,12 @@ Application web (PWA) de suivi **nutrition + musculation**, pensée pour l'iPhon
 
 | Élément | Calcul |
 |---|---|
-| Métabolisme de base | Mifflin-St Jeor |
+| Métabolisme de base | Katch-McArdle sur la masse maigre si la masse grasse (InBody) est renseignée, sinon Mifflin-St Jeor |
 | Dépense hors sport | métabolisme × activité du quotidien (1,2 assis · 1,35 normale · 1,5 debout) |
 | **Objectif calorique** | dépense hors sport − **déficit visé** (perte 450 · recompo 300 · prise −250, modifiable) |
 | **Protéines** | 2,0 g/kg (perte, recompo) · 1,8 g/kg (prise), modifiable |
+| **Jours de séance** | objectif + bonus (kcal) les jours cochés ou quand une séance est enregistrée |
+| **Lipides / glucides** | lipides manuels ou 28 % des kcal · glucides = le reste |
 | Bilan du jour | (dépense hors sport + pas au-delà de 5 000 + séances) − apport |
 
 L'objectif est une limite fixe : les jours de séance, le sport creuse le déficit en plus. Les calories et les protéines peuvent aussi être fixées à la main dans le profil.
