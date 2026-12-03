@@ -948,6 +948,7 @@ input,select,textarea{caret-color:var(--title);}
   <!-- CREER -->
   <div id="sport-creer">
     <button class="btn btn-primary" style="height:50px;font-size:14.5px;" onclick="newRoutine()">+&nbsp; Cr&#233;er une s&#233;ance</button>
+    <button class="btn btn-outline" style="height:46px;font-size:14px;margin-top:8px;" onclick="ouvrirSeanceRapide()">&#9889;&nbsp; Ajout rapide (kcal d&#233;pens&#233;es)</button>
     <div class="section-hd" style="margin-top:20px;">Mes s&#233;ances</div>
     <div id="routine-list"></div>
   </div>
@@ -1051,6 +1052,24 @@ input,select,textarea{caret-color:var(--title);}
   <button class="bnav-btn" id="bn-journal" onclick="showPage('journal')"><span class="bnav-icon"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span>Journal</button>
   <button class="bnav-btn" id="bn-sport" onclick="showPage('sport')"><span class="bnav-icon"><svg viewBox="0 0 24 24"><path d="M6.7 6.7 17.3 17.3"/><path d="M4.2 9.2 2.8 7.8a1.7 1.7 0 0 1 0-2.4l2.6-2.6a1.7 1.7 0 0 1 2.4 0l1.4 1.4"/><path d="M14.8 19.8l1.4 1.4a1.7 1.7 0 0 0 2.4 0l2.6-2.6a1.7 1.7 0 0 0 0-2.4l-1.4-1.4"/><path d="M7.5 3.1l3.4 3.4M13.1 17.5l3.4 3.4M3.1 7.5l3.4 3.4M17.5 13.1l3.4 3.4"/></svg></span>Sport</button>
 </nav>
+
+<!-- MODAL AJOUT RAPIDE SEANCE -->
+<div class="modal-overlay hidden" id="modal-seance-rapide">
+  <div class="modal">
+    <div class="modal-title">Ajout rapide <button class="modal-close" onclick="hideModal('modal-seance-rapide')">&#10005;</button></div>
+    <div class="profile-grid">
+      <div class="full"><label>Activit&#233;</label><input type="text" id="sr-nom" placeholder="ex. Push, course, foot&#8230;" maxlength="40"/></div>
+      <div><label>Kcal d&#233;pens&#233;es</label><input type="number" inputmode="numeric" id="sr-kcal" placeholder="ex. 420"/></div>
+      <div><label>Dur&#233;e (min)</label><input type="number" inputmode="numeric" id="sr-duree" placeholder="optionnel"/></div>
+      <div class="full"><label>Jour</label>
+        <select id="sr-jour"><option value="0">Aujourd&#8217;hui</option><option value="1">Hier</option><option value="2">Avant-hier</option></select>
+      </div>
+      <div class="full"><div class="field-hint" style="margin-top:0;">Les kcal sont ajout&#233;es telles quelles au bilan du jour (par ex. celles de ta montre ou de Hevy). Le jour compte comme jour de s&#233;ance pour le bonus.</div></div>
+    </div>
+    <div style="height:12px;"></div>
+    <button class="btn btn-primary" onclick="confirmSeanceRapide()">Enregistrer</button>
+  </div>
+</div>
 
 <!-- MODAL PROFIL -->
 <div class="modal-overlay hidden" id="modal-profil">
@@ -5159,18 +5178,44 @@ function renderSportHist(){
     return '<div class="hist-card '+('sport-anim-'+Math.min(i,5))+'">'
       +'<div class="hist-card-top"><div class="hist-icon">\uD83C\uDFCB\uFE0F</div>'
       +'<div style="flex:1;"><div class="hist-nom">'+esc(w.nom)+'</div>'
-      +'<div class="hist-date">'+date+' \u00b7 '+fmtMMSS(w.duree||0)+' \u00b7 '+(w.series||0)+' series'+(w.tonnage?' \u00b7 '+w.tonnage+' kg':'')+'</div>'
+      +'<div class="hist-date">'+date+(w.manuel?(' \u00b7 ajout rapide'+(w.duree?' \u00b7 '+fmtMMSS(w.duree):'')):(' \u00b7 '+fmtMMSS(w.duree||0)+' \u00b7 '+(w.series||0)+' series'+(w.tonnage?' \u00b7 '+w.tonnage+' kg':'')))+'</div>'
       +'<div class="hist-kcal">\uD83D\uDD25 '+((w.kcal!==undefined?+w.kcal:workoutKcal(w))||0)+' kcal d\u00e9pens\u00e9es</div></div>'
       +'<button onclick="deleteWorkout('+i+')" style="background:none;border:none;font-size:16px;color:var(--text3);cursor:pointer;opacity:.5;">\u00d7</button></div>'
       +'<div class="hist-exos-grid">'+pills+'</div>'
       +'</div>';
   }).join('');
 }
+// ---------- Ajout rapide : une seance = un nom + des kcal ----------
+function ouvrirSeanceRapide(){
+  document.getElementById('sr-nom').value='';
+  document.getElementById('sr-kcal').value='';
+  document.getElementById('sr-duree').value='';
+  document.getElementById('sr-jour').value='0';
+  showModal('modal-seance-rapide');
+  setTimeout(function(){ var el=document.getElementById('sr-kcal'); if(el) el.focus(); },150);
+}
+function confirmSeanceRapide(){
+  var kcal=Math.round(parseFloat(String(document.getElementById('sr-kcal').value).replace(',','.')));
+  if(!(kcal>0&&kcal<5000)){ toast('Indique les kcal dépensées'); return; }
+  var nom=(document.getElementById('sr-nom').value||'').trim()||'Séance';
+  var min=Math.max(0,Math.round(parseFloat(String(document.getElementById('sr-duree').value).replace(',','.'))||0));
+  var jAvant=parseInt(document.getElementById('sr-jour').value,10)||0;
+  var d=new Date();
+  if(jAvant>0){ d.setDate(d.getDate()-jAvant); d.setHours(18,0,0,0); }
+  var w={nom:nom, ts:d.getTime(), duree:min*60, series:0, tonnage:0, exos:[], kcal:kcal, manuel:true};
+  workouts.push(w);
+  workouts.sort(function(a,b){ return (b.ts||0)-(a.ts||0); });
+  if(workouts.length>400) workouts=workouts.slice(0,400);
+  localStorage.setItem('ns_workouts', JSON.stringify(workouts));
+  hideModal('modal-seance-rapide');
+  renderRoutines(); renderSportHist(); renderJournal(); renderHero();
+  toast('Séance ajoutée ✅ '+kcal+' kcal');
+}
 function deleteWorkout(i){
   if(!confirm('Supprimer cette seance de l\'historique ?')) return;
   workouts.splice(i,1);
   localStorage.setItem('ns_workouts',JSON.stringify(workouts));
-  renderSportHist();
+  renderSportHist(); renderJournal(); renderHero();
 }
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(function(){t.classList.remove('show');},2400);}
 
