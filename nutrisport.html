@@ -3877,7 +3877,12 @@ function renderRing(val,cible){
     +'<circle cx="59" cy="59" r="'+r+'" fill="none" stroke="'+stroke+'" stroke-width="9" stroke-linecap="round" stroke-dasharray="'+dash+'" transform="rotate(-90 59 59)" style="transition:stroke-dasharray .5s ease;"/>'
     +over+'</svg>';
   var sub=document.getElementById('j-ring-sub');
-  if(sub) sub.textContent='/ '+cible+' kcal';
+  if(sub){
+    // Jour de seance : on montre d'ou vient l'objectif (base + bonus)
+    var bonus=(profil&&+profil.bonus_seance)||0;
+    var avecBonus=bonus>0 && estJourSeance(todayKey()) && cible===kcalCibleJour(todayKey());
+    sub.innerHTML='/ '+cible+' kcal'+(avecBonus?'<br><span style="font-size:9.5px;opacity:.8;">'+(cible-bonus)+' + '+bonus+' s\u00e9ance</span>':'');
+  }
 }
 
 // ===================== STREAK =====================
