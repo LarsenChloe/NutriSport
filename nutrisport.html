@@ -296,6 +296,16 @@ input.wset-in::placeholder{color:var(--text3);font-weight:400;font-size:12px;}
 .bilan-fill.app{background:var(--y-grad);}
 .bilan-val{font-size:12.5px;font-weight:800;color:var(--text);text-align:right;font-variant-numeric:tabular-nums;}
 .bilan-res{font-size:17px;font-weight:800;margin-top:11px;letter-spacing:-.01em;}
+.poids-msg{font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.45;}
+.poids-msg:empty{display:none;}
+.ib-last{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px;}
+.ib-box{background:var(--card2);border-radius:10px;padding:8px 4px;text-align:center;}
+.ib-v{font-size:16px;font-weight:800;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.1;}
+.ib-l{font-size:9.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px;}
+.ib-d{font-size:10.5px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums;}
+.ib-row{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text2);padding:6px 2px;border-top:1px solid var(--border);}
+.ib-row span.dt{color:var(--text3);min-width:62px;}
+.ib-row button{margin-left:auto;background:none;border:none;color:var(--text3);font-size:15px;cursor:pointer;opacity:.6;}
 .bilan-obj{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;background:var(--green-light);color:var(--green);font-size:11px;font-weight:700;}
 .bilan-msg{font-size:11px;color:var(--text3);margin-top:3px;line-height:1.45;}
 .wc-moy{text-align:center;font-size:11px;color:var(--text3);margin-top:6px;}
@@ -920,6 +930,18 @@ input,select,textarea{caret-color:var(--title);}
       </div>
     </div>
     <div id="poids-chart"></div>
+    <div id="poids-msg" class="poids-msg"></div>
+  </div>
+  <!-- INBODY -->
+  <div class="card chart-card" style="padding:12px 14px;margin-bottom:10px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+      <div>
+        <div style="font-size:13px;font-weight:700;color:var(--text);">&#129516; Mesures InBody</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:1px;" id="ib-sub"></div>
+      </div>
+      <button class="btn btn-primary btn-sm" style="height:38px;width:auto;flex-shrink:0;padding:0 14px;" onclick="ouvrirInbody()">+ Mesure</button>
+    </div>
+    <div id="ib-list"></div>
   </div>
   <div class="card" style="padding:12px;margin-bottom:8px;"><div id="jour-items-list"><div class="empty-state"><div class="empty-icon">&#127869;&#65039;</div>Aucun aliment ce jour.<br>Utilise la recherche nutrition !</div></div></div>
   <div style="margin-top:10px;">
@@ -1068,6 +1090,23 @@ input,select,textarea{caret-color:var(--title);}
     </div>
     <div style="height:12px;"></div>
     <button class="btn btn-primary" onclick="confirmSeanceRapide()">Enregistrer</button>
+  </div>
+</div>
+
+<!-- MODAL INBODY -->
+<div class="modal-overlay hidden" id="modal-inbody">
+  <div class="modal">
+    <div class="modal-title">Mesure InBody <button class="modal-close" onclick="hideModal('modal-inbody')">&#10005;</button></div>
+    <div class="profile-grid">
+      <div class="full"><label>Date</label><input type="date" id="ib-date"/></div>
+      <div><label>Poids (kg)</label><input type="number" inputmode="decimal" id="ib-poids" placeholder="ex. 83,1"/></div>
+      <div><label>Masse grasse (pour cent)</label><input type="number" inputmode="decimal" id="ib-mg" placeholder="ex. 23,2"/></div>
+      <div><label>Muscle squelettique (kg)</label><input type="number" inputmode="decimal" id="ib-ssm" placeholder="ex. 36,4"/></div>
+      <div><label>Graisse visc&#233;rale</label><input type="number" inputmode="decimal" id="ib-visc" placeholder="optionnel"/></div>
+      <div class="full"><div class="field-hint" style="margin-top:0;">Mesure toujours dans les m&#234;mes conditions (le matin, &#224; jeun, sans sport avant). La derni&#232;re mesure met &#224; jour ta masse grasse dans le profil.</div></div>
+    </div>
+    <div style="height:12px;"></div>
+    <button class="btn btn-primary" onclick="saveInbody()">Enregistrer</button>
   </div>
 </div>
 
@@ -2784,7 +2823,8 @@ var recettes=safeLoad('ns_recettes', []);
 var eau=safeLoad('ns_eau', {});
 var poids=safeLoad('ns_poids', []);
 var pas=safeLoad('ns_pas', {});   // pas par jour, cle AAAA-M-J
-var workouts=safeLoad('ns_workouts', []);   // seances reellement effectuees
+var workouts=safeLoad('ns_workouts', []);
+var inbody=safeLoad('ns_inbody', []);   // mesures InBody {d:'AAAA-MM-JJ', poids, mg, ssm, visc}   // seances reellement effectuees
 var currentAliment=null;
 var qtyUnit='g';
 var currentQty=100;
@@ -3584,7 +3624,7 @@ function renderJournal(){
   var stEl=document.getElementById('j-streak');
   if(stEl){var s=calcStreak();stEl.textContent=s>0?'\uD83D\uDD25 '+s+'j':'\u2014';}
   renderEau();
-  renderPoids();
+  renderPoids(); renderInbody();
   renderWeekChart(kcalCible);
 
   renderJauges([
@@ -3901,45 +3941,170 @@ function poidsSave(){
   renderPoids();
   toast('Poids enregistr\u00e9 \u2705');
 }
+function fr1(n){ return (Math.round(n*10)/10).toString().replace('.',','); }
+function fr2(n){ return (Math.round(n*100)/100).toString().replace('.',','); }
+function dateDeCle(k){ var p=String(k).split('-'); return new Date(+p[0],+p[1]-1,+p[2]); }
+// Rythme vise (kg / semaine) selon l'objectif
+function rythmeVise(){
+  var b=profil&&profil.but;
+  if(b==='prise') return {min:0.1, max:0.3};
+  if(b==='perte') return {min:-1.0, max:-0.5};
+  return {min:-0.5, max:-0.3};
+}
+// Moyenne glissante 7 jours + tendance (regression lineaire sur 28 jours)
+function analysePoids(){
+  var J=86400000;
+  var pts=poids.map(function(p){ return {t:dateDeCle(p.k).getTime(), kg:+p.kg}; })
+    .filter(function(p){ return p.kg>0; }).sort(function(a,b){ return a.t-b.t; });
+  pts.forEach(function(p){
+    var w=pts.filter(function(q){ return q.t<=p.t && q.t>p.t-7*J; });
+    p.moy=w.reduce(function(a,q){ return a+q.kg; },0)/w.length;
+  });
+  var res={pts:pts, moy:pts.length?pts[pts.length-1].moy:null, pente:null};
+  if(pts.length>=3){
+    var fin=pts[pts.length-1].t;
+    var r=pts.filter(function(p){ return p.t>=fin-28*J; });
+    if(r.length>=3 && (r[r.length-1].t-r[0].t)>=7*J){
+      var n=r.length, mx=0, my=0;
+      r.forEach(function(p){ mx+=p.t/J; my+=p.kg; }); mx/=n; my/=n;
+      var num=0, den=0;
+      r.forEach(function(p){ num+=(p.t/J-mx)*(p.kg-my); den+=(p.t/J-mx)*(p.t/J-mx); });
+      if(den>0) res.pente=Math.round(num/den*7*100)/100;   // kg / semaine
+    }
+  }
+  return res;
+}
 function renderPoids(){
   var el=document.getElementById('poids-chart'); if(!el) return;
   var tr=document.getElementById('poids-trend');
+  var msgEl=document.getElementById('poids-msg');
+  if(msgEl) msgEl.innerHTML='';
+  var obj=profil&&profil.objectif?(' · objectif '+fr1(+profil.objectif)+' kg'):'';
   if(!poids.length){
-    el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0;">Note ton poids r\u00e9guli\u00e8rement pour voir ta courbe et ta tendance.</div>';
-    if(tr) tr.textContent=profil&&profil.objectif?('Objectif : '+profil.objectif+' kg'):'';
+    el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0;">Pèse-toi le matin à jeun : l’app calcule ta moyenne sur 7 jours et ta tendance.</div>';
+    if(tr) tr.textContent=profil&&profil.objectif?('Objectif : '+fr1(+profil.objectif)+' kg'):'';
     return;
   }
-  var data=poids.slice(-30);
+  var a=analysePoids();
+  var J=86400000;
+  var data=a.pts.filter(function(p){ return p.t>=a.pts[a.pts.length-1].t-60*J; });
   var last=data[data.length-1];
-  var first=data[0];
-  var delta=Math.round((last.kg-first.kg)*10)/10;
-  if(tr){
-    var deltaTxt=delta===0?'stable':(delta>0?'+':'')+delta+' kg';
-    var obj=profil&&profil.objectif?(' \u00b7 objectif '+profil.objectif+' kg'):'';
-    tr.textContent=last.kg+' kg \u00b7 '+deltaTxt+' sur la p\u00e9riode'+obj;
+  if(tr) tr.textContent='Moyenne 7 j : '+fr1(a.moy)+' kg · dernière pesée '+fr1(last.kg)+' kg'+obj;
+
+  // Tendance vs rythme vise
+  var rv=rythmeVise();
+  if(msgEl){
+    if(a.pente===null){
+      msgEl.innerHTML='Tendance disponible après une semaine de pesées (au moins 3). Rythme visé : '+fr1(rv.min)+' à '+fr1(rv.max)+' kg/sem.';
+    } else {
+      var p=a.pente, col, conseil;
+      if(p>=rv.min && p<=rv.max){ col='#35D08F'; conseil='Dans le rythme visé ✓'; }
+      else if(p<rv.min){ col='#F5A524'; conseil=(rv.max<0?'Trop rapide : ajoute ~150 kcal par jour pour protéger le muscle.':'Sous le rythme visé.'); }
+      else { col='#F5A524'; conseil=(rv.max<0?'Plus lent que prévu : si ça dure 2-3 semaines, retire ~150 kcal par jour.':'Prise trop rapide : retire ~150 kcal par jour.'); }
+      msgEl.innerHTML='Tendance : <strong style="color:'+col+';">'+(p>0?'+':'')+fr2(p)+' kg/sem</strong> (visé '+fr1(rv.min)+' à '+fr1(rv.max)+') · '+conseil;
+    }
   }
-  if(data.length<2){el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:6px 0;">Encore une pes\u00e9e et la courbe appara\u00eet \uD83D\uDCC8</div>';return;}
-  var W=320,H=90,P=8;
-  var min=Math.min.apply(null,data.map(function(p){return p.kg;}));
-  var max=Math.max.apply(null,data.map(function(p){return p.kg;}));
+  if(data.length<2){el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:6px 0;">Encore une pesée et la courbe apparaît 📈</div>';return;}
+
+  var W=320,H=100,P=8;
+  var vals=[]; data.forEach(function(p){ vals.push(p.kg,p.moy); });
+  var min=Math.min.apply(null,vals), max=Math.max.apply(null,vals);
   if(profil&&profil.objectif){min=Math.min(min,+profil.objectif);max=Math.max(max,+profil.objectif);}
   var span=Math.max(max-min,1);
   min-=span*0.1;max+=span*0.1;span=max-min;
-  function X(i){return P+i*(W-2*P)/(data.length-1);}
+  var t0=data[0].t, t1=data[data.length-1].t, ts=Math.max(t1-t0,J);
+  function X(t){return P+(t-t0)/ts*(W-2*P);}
   function Y(kg){return H-P-(kg-min)/span*(H-2*P);}
-  var pts=data.map(function(p,i){return X(i).toFixed(1)+','+Y(p.kg).toFixed(1);}).join(' ');
   var objLine='';
   if(profil&&profil.objectif){
     var oy=Y(+profil.objectif).toFixed(1);
     objLine='<line x1="'+P+'" y1="'+oy+'" x2="'+(W-P)+'" y2="'+oy+'" stroke="#d97706" stroke-width="1" stroke-dasharray="4 4" opacity="0.7"/>'
       +'<text x="'+(W-P)+'" y="'+(oy-3)+'" text-anchor="end" font-size="8" fill="#d97706">objectif</text>';
   }
-  var lastX=X(data.length-1).toFixed(1), lastY=Y(last.kg).toFixed(1);
-  el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="max-height:100px;">'
+  var brut=data.map(function(p){return X(p.t).toFixed(1)+','+Y(p.kg).toFixed(1);}).join(' ');
+  var moy=data.map(function(p){return X(p.t).toFixed(1)+','+Y(p.moy).toFixed(1);}).join(' ');
+  var dots=data.map(function(p){return '<circle cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="1.8" fill="var(--text3)"/>';}).join('');
+  el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="max-height:110px;">'
     +objLine
-    +'<polyline points="'+pts+'" fill="none" stroke="#35D08F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
-    +'<circle cx="'+lastX+'" cy="'+lastY+'" r="3.5" fill="#35D08F"/>'
-    +'</svg>';
+    +'<polyline points="'+brut+'" fill="none" stroke="var(--text3)" stroke-width="1" stroke-linejoin="round" opacity="0.45"/>'
+    +dots
+    +'<polyline points="'+moy+'" fill="none" stroke="#35D08F" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
+    +'<circle cx="'+X(last.t).toFixed(1)+'" cy="'+Y(last.moy).toFixed(1)+'" r="3.5" fill="#35D08F"/>'
+    +'</svg>'
+    +'<div class="wc-leg"><span><span class="wc-dot" style="background:#35D08F;"></span>moyenne 7 jours</span><span><span class="wc-dot" style="background:var(--text3);"></span>pesées</span></div>';
+}
+
+// ===================== INBODY =====================
+function isoAujourdhui(){ var d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function numFr(id){ var v=String(document.getElementById(id).value||'').replace(',','.'); return v===''?null:parseFloat(v); }
+function ouvrirInbody(){
+  document.getElementById('ib-date').value=isoAujourdhui();
+  ['ib-poids','ib-mg','ib-ssm','ib-visc'].forEach(function(id){ document.getElementById(id).value=''; });
+  var dernier=poids.length?poids[poids.length-1].kg:(profil&&profil.poids);
+  if(dernier) document.getElementById('ib-poids').placeholder='ex. '+fr1(+dernier);
+  showModal('modal-inbody');
+}
+function saveInbody(){
+  var d=document.getElementById('ib-date').value||isoAujourdhui();
+  var kg=numFr('ib-poids'), mg=numFr('ib-mg'), ssm=numFr('ib-ssm'), visc=numFr('ib-visc');
+  if(!(kg>25&&kg<350)){ toast('Indique ton poids'); return; }
+  if(!(mg>=3&&mg<=60)){ toast('Indique ta masse grasse (pour cent)'); return; }
+  var m={d:d, poids:Math.round(kg*10)/10, mg:Math.round(mg*10)/10};
+  if(ssm>5&&ssm<100) m.ssm=Math.round(ssm*10)/10;
+  if(visc>0&&visc<500) m.visc=Math.round(visc*10)/10;
+  inbody=inbody.filter(function(x){ return x.d!==d; });
+  inbody.push(m);
+  inbody.sort(function(a,b){ return a.d<b.d?-1:a.d>b.d?1:0; });
+  localStorage.setItem('ns_inbody', JSON.stringify(inbody));
+  // La derniere mesure alimente le profil (metabolisme calcule sur la masse maigre)
+  if(profil && inbody[inbody.length-1]===m){
+    profil.mg_pct=m.mg; appliquerCibles(profil);
+    localStorage.setItem('ns_profil', JSON.stringify(profil));
+  }
+  hideModal('modal-inbody');
+  renderInbody(); if(typeof renderJournal==='function') renderJournal();
+  toast('Mesure InBody enregistrée ✅');
+}
+function deleteInbody(d){
+  if(!confirm('Supprimer cette mesure ?')) return;
+  inbody=inbody.filter(function(x){ return x.d!==d; });
+  localStorage.setItem('ns_inbody', JSON.stringify(inbody));
+  renderInbody();
+}
+function renderInbody(){
+  var el=document.getElementById('ib-list'); if(!el) return;
+  var sub=document.getElementById('ib-sub');
+  var mois=['janv','févr','mars','avr','mai','juin','juil','août','sept','oct','nov','déc'];
+  function dTxt(iso){ var p=iso.split('-'); return (+p[2])+' '+mois[+p[1]-1]+' '+p[0].slice(2); }
+  if(!inbody.length){
+    if(sub) sub.textContent='Une mesure toutes les 6 à 8 semaines';
+    el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:6px 0;">Ajoute tes mesures pour suivre ta masse grasse et ton muscle.</div>';
+    return;
+  }
+  var L=inbody[inbody.length-1], Pv=inbody.length>1?inbody[inbody.length-2]:null;
+  var mgKg=function(m){ return m.poids*m.mg/100; };
+  // Prochaine mesure conseillee : 6 a 8 semaines apres la derniere
+  var dl=dateDeCle(L.d.replace(/-0/g,'-')); var d6=new Date(dl.getTime()+42*86400000), d8=new Date(dl.getTime()+56*86400000);
+  if(sub) sub.textContent='Dernière : '+dTxt(L.d)+' · prochaine entre le '+d6.getDate()+' '+mois[d6.getMonth()]+' et le '+d8.getDate()+' '+mois[d8.getMonth()];
+  function delta(v,ref,unit,bonSiBaisse){
+    if(ref===null||ref===undefined||v===null||v===undefined) return '<div class="ib-d" style="color:var(--text3);">—</div>';
+    var d=Math.round((v-ref)*10)/10;
+    if(d===0) return '<div class="ib-d" style="color:var(--text3);">=</div>';
+    var bon=bonSiBaisse?d<0:d>0;
+    return '<div class="ib-d" style="color:'+(bon?'#35D08F':'#F5A524')+';">'+(d>0?'+':'')+fr1(d)+unit+'</div>';
+  }
+  function box(v,l,dl){ return '<div class="ib-box"><div class="ib-v">'+v+'</div><div class="ib-l">'+l+'</div>'+dl+'</div>'; }
+  var html='<div class="ib-last">'
+    +box(fr1(L.poids),'kg', delta(L.poids, Pv&&Pv.poids, '', profil&&profil.but!=='prise'))
+    +box(fr1(L.mg),'masse grasse', delta(L.mg, Pv&&Pv.mg, '', true))
+    +box(fr1(mgKg(L)),'kg de gras', delta(mgKg(L), Pv?mgKg(Pv):null, '', true))
+    +box(L.ssm?fr1(L.ssm):'—','kg muscle', delta(L.ssm, Pv&&Pv.ssm, '', false))
+    +'</div>';
+  if(Pv) html+='<div style="font-size:10.5px;color:var(--text3);margin:-2px 0 6px;">Écarts par rapport au '+dTxt(Pv.d)+'</div>';
+  html+=inbody.slice().reverse().map(function(m){
+    return '<div class="ib-row"><span class="dt">'+dTxt(m.d)+'</span><span>'+fr1(m.poids)+' kg · MG '+fr1(m.mg)+(m.ssm?' · muscle '+fr1(m.ssm)+' kg':'')+(m.visc?' · visc. '+fr1(m.visc):'')+'</span><button onclick="deleteInbody(\''+m.d+'\')">×</button></div>';
+  }).join('');
+  el.innerHTML=html;
 }
 
 // ===================== GRAPHIQUE 7 JOURS =====================
@@ -4074,7 +4239,7 @@ function exportNudge(){
   }catch(e){}
 }
 function exportData(){
-  var keys=['ns_profil','ns_journal','ns_programme','ns_seances','ns_workouts','ns_recettes','ns_menus','ns_custom_aliments','ns_eau','ns_poids','ns_pas'];
+  var keys=['ns_profil','ns_journal','ns_programme','ns_seances','ns_workouts','ns_recettes','ns_menus','ns_custom_aliments','ns_eau','ns_poids','ns_pas','ns_inbody'];
   var out={_app:'NutriSport',_date:new Date().toISOString()};
   keys.forEach(function(k){var v=localStorage.getItem(k);if(v!==null) out[k]=JSON.parse(v);});
   var blob=new Blob([JSON.stringify(out,null,1)],{type:'application/json'});
