@@ -4002,7 +4002,7 @@ function renderPoids(){
   if(msgEl) msgEl.innerHTML='';
   var obj=profil&&profil.objectif?(' · objectif '+fr1(+profil.objectif)+' kg'):'';
   if(!poids.length){
-    el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0;">Pèse-toi le matin à jeun : l’app calcule ta moyenne sur 7 jours et ta tendance.</div>';
+    el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px 0;">Pèse-toi le matin à jeun, quand tu veux : l’app calcule ta tendance.</div>';
     if(tr) tr.textContent=profil&&profil.objectif?('Objectif : '+fr1(+profil.objectif)+' kg'):'';
     return;
   }
@@ -4010,13 +4010,14 @@ function renderPoids(){
   var J=86400000;
   var data=a.pts.filter(function(p){ return p.t>=a.pts[a.pts.length-1].t-60*J; });
   var last=data[data.length-1];
-  if(tr) tr.textContent='Moyenne 7 j : '+fr1(a.moy)+' kg · dernière pesée '+fr1(last.kg)+' kg'+obj;
+  var dPrem=data[0], ecartTot=Math.round((last.kg-dPrem.kg)*10)/10, dp=new Date(dPrem.t);
+  if(tr) tr.textContent=fr1(last.kg)+' kg'+(data.length>1?' · '+(ecartTot>0?'+':'')+fr1(ecartTot)+' kg depuis le '+dp.getDate()+'/'+(dp.getMonth()+1):'')+obj;
 
   // Tendance vs rythme vise
   var rv=rythmeVise();
   if(msgEl){
     if(a.pente===null){
-      msgEl.innerHTML='Tendance disponible après une semaine de pesées (au moins 3). Rythme visé : '+fr1(rv.min)+' à '+fr1(rv.max)+' kg/sem.';
+      msgEl.innerHTML='Tendance disponible après 3 pesées sur au moins une semaine. Rythme visé : '+fr1(rv.min)+' à '+fr1(rv.max)+' kg/sem.';
     } else {
       var p=a.pente, col, conseil;
       if(p>=rv.min && p<=rv.max){ col='#35D08F'; conseil='Dans le rythme visé ✓'; }
@@ -4028,7 +4029,7 @@ function renderPoids(){
   if(data.length<2){el.innerHTML='<div style="font-size:12px;color:var(--text3);text-align:center;padding:6px 0;">Encore une pesée et la courbe apparaît 📈</div>';return;}
 
   var W=320,H=100,P=8;
-  var vals=[]; data.forEach(function(p){ vals.push(p.kg,p.moy); });
+  var vals=data.map(function(p){ return p.kg; });
   var min=Math.min.apply(null,vals), max=Math.max.apply(null,vals);
   if(profil&&profil.objectif){min=Math.min(min,+profil.objectif);max=Math.max(max,+profil.objectif);}
   var span=Math.max(max-min,1);
@@ -4043,16 +4044,13 @@ function renderPoids(){
       +'<text x="'+(W-P)+'" y="'+(oy-3)+'" text-anchor="end" font-size="8" fill="#d97706">objectif</text>';
   }
   var brut=data.map(function(p){return X(p.t).toFixed(1)+','+Y(p.kg).toFixed(1);}).join(' ');
-  var moy=data.map(function(p){return X(p.t).toFixed(1)+','+Y(p.moy).toFixed(1);}).join(' ');
-  var dots=data.map(function(p){return '<circle cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="1.8" fill="var(--text3)"/>';}).join('');
+  var dots=data.map(function(p){return '<circle cx="'+X(p.t).toFixed(1)+'" cy="'+Y(p.kg).toFixed(1)+'" r="2.6" fill="#35D08F"/>';}).join('');
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" style="max-height:110px;">'
     +objLine
-    +'<polyline points="'+brut+'" fill="none" stroke="var(--text3)" stroke-width="1" stroke-linejoin="round" opacity="0.45"/>'
+    +'<polyline points="'+brut+'" fill="none" stroke="#35D08F" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
     +dots
-    +'<polyline points="'+moy+'" fill="none" stroke="#35D08F" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>'
-    +'<circle cx="'+X(last.t).toFixed(1)+'" cy="'+Y(last.moy).toFixed(1)+'" r="3.5" fill="#35D08F"/>'
-    +'</svg>'
-    +'<div class="wc-leg"><span><span class="wc-dot" style="background:#35D08F;"></span>moyenne 7 jours</span><span><span class="wc-dot" style="background:var(--text3);"></span>pesées</span></div>';
+    +'<circle cx="'+X(last.t).toFixed(1)+'" cy="'+Y(last.kg).toFixed(1)+'" r="3.8" fill="#35D08F"/>'
+    +'</svg>';
 }
 
 // ===================== INBODY =====================
