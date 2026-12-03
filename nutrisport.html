@@ -1251,6 +1251,42 @@ input,select,textarea{caret-color:var(--title);}
 <div class="toast" id="toast"></div>
 
 <script>
+// ---------- Virgule decimale (clavier iPhone en francais) ----------
+// Les champs type="number" de Safari refusent la virgule : on les passe en texte
+// avec clavier decimal, et toute virgule saisie devient un point.
+(function(){
+  function convertir(el){
+    if(!el||el.tagName!=='INPUT'||el.type!=='number') return;
+    el.type='text';
+    if(!el.getAttribute('inputmode')) el.setAttribute('inputmode','decimal');
+    el.setAttribute('autocomplete','off');
+    el.classList.add('num-input');
+  }
+  function tout(root){
+    if(!root||!root.querySelectorAll) return;
+    if(root.matches&&root.matches('input[type=number]')) convertir(root);
+    root.querySelectorAll('input[type=number]').forEach(convertir);
+  }
+  // Avant les gestionnaires oninput des champs : virgule -> point
+  document.addEventListener('input',function(e){
+    var el=e.target;
+    if(!el||!el.classList||!el.classList.contains('num-input')) return;
+    var v=el.value;
+    if(v.indexOf(',')<0) return;
+    var pos=el.selectionStart;
+    el.value=v.replace(/,/g,'.');
+    try{ if(pos!=null) el.setSelectionRange(pos,pos); }catch(_){}
+  },true);
+  function init(){
+    tout(document);
+    new MutationObserver(function(muts){
+      muts.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1) tout(n); }); });
+    }).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
+<script>
 // ===================== THEMES DE COULEUR =====================
 // Chaque theme definit un fond (bg) et une encre d'accent (ink).
 var THEMES = {
