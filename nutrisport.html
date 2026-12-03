@@ -407,6 +407,7 @@ input#pas-input::placeholder{color:var(--text3);opacity:.4;}
 .ring-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
 .ring-kcal{font-size:22px;font-weight:800;color:var(--text);line-height:1;}
 .ring-sub{font-size:9px;color:var(--text3);margin-top:2px;text-transform:uppercase;letter-spacing:.05em;}
+.ring-bonus{display:block;font-size:9px;letter-spacing:0;text-transform:none;opacity:.8;margin-top:1px;white-space:nowrap;}
 .mini-stat{background:var(--card2);border-radius:11px;padding:7px 9px;}
 .mini-stat-val{font-size:14px;font-weight:800;color:var(--text);line-height:1.2;}
 .mini-stat-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;}
@@ -3881,7 +3882,7 @@ function renderRing(val,cible){
     // Jour de seance : on montre d'ou vient l'objectif (base + bonus)
     var bonus=(profil&&+profil.bonus_seance)||0;
     var avecBonus=bonus>0 && estJourSeance(todayKey()) && cible===kcalCibleJour(todayKey());
-    sub.innerHTML='/ '+cible+' kcal'+(avecBonus?'<br><span style="font-size:9.5px;opacity:.8;">'+(cible-bonus)+' + '+bonus+' s\u00e9ance</span>':'');
+    sub.innerHTML='/ '+cible+' kcal'+(avecBonus?'<span class="ring-bonus">+'+bonus+' s\u00e9ance</span>':'');
   }
 }
 
