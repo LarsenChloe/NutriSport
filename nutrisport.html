@@ -616,6 +616,9 @@ input,select,textarea{caret-color:var(--title);}
 /* Focus clavier visible (accessibilite) sans halo au toucher */
 :focus{outline:none;}
 :focus-visible{outline:2px solid var(--title);outline-offset:2px;border-radius:10px;}
+.jours-seance{display:flex;gap:6px;}
+.jour-chip{flex:1;min-height:38px;border-radius:10px;border:1px solid var(--border);background:var(--card2);color:var(--text2);font-weight:700;font-size:13px;cursor:pointer;}
+.jour-chip.on{background:var(--green);border-color:var(--green);color:var(--on-green);}
 .field-hint{font-size:12px;color:var(--text3);margin-top:6px;line-height:1.4;text-transform:none;letter-spacing:0;font-weight:500;}
 /* Tailles minimales de texte (Apple : 11 pt minimum) */
 .ring-sub,.mini-stat-lbl,.bilan-hd,.routine-go,.routine-sub,.bilan-msg,.stat-lbl,.macro-lbl,.ji-meta,.qa-kcal,.wexo-sub{font-size:11px;}
@@ -1077,6 +1080,18 @@ input,select,textarea{caret-color:var(--title);}
       </div>
       <div><label>Calories (manuel)</label><input type="number" inputmode="numeric" id="p-kcal-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
       <div><label>Prot&#233;ines g (manuel)</label><input type="number" inputmode="numeric" id="p-prot-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
+      <div><label>Lipides g (manuel)</label><input type="number" inputmode="numeric" id="p-lip-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
+      <div><label>Masse grasse InBody</label><input type="number" inputmode="decimal" step="0.1" id="p-mg" placeholder="ex. 23,2" oninput="profilRecalcul()"/></div>
+      <div class="full"><div class="field-hint" style="margin-top:0;">Lipides vides = 28 pour cent des calories. Les glucides prennent le reste. Avec ton pourcentage de masse grasse (InBody), le m&#233;tabolisme de base est calcul&#233; sur ta masse maigre, plus pr&#233;cis pour un profil muscl&#233;.</div></div>
+      <div class="full"><label>Jours de s&#233;ance</label>
+        <div class="jours-seance" id="p-jours-seance">
+          <button type="button" class="jour-chip" data-j="1" onclick="toggleJourSeance(this)">L</button><button type="button" class="jour-chip" data-j="2" onclick="toggleJourSeance(this)">M</button><button type="button" class="jour-chip" data-j="3" onclick="toggleJourSeance(this)">M</button><button type="button" class="jour-chip" data-j="4" onclick="toggleJourSeance(this)">J</button><button type="button" class="jour-chip" data-j="5" onclick="toggleJourSeance(this)">V</button><button type="button" class="jour-chip" data-j="6" onclick="toggleJourSeance(this)">S</button><button type="button" class="jour-chip" data-j="0" onclick="toggleJourSeance(this)">D</button>
+        </div>
+      </div>
+      <div class="full"><label>Bonus jours de s&#233;ance (kcal)</label>
+        <input type="number" inputmode="numeric" id="p-bonus-seance" step="50" placeholder="0" oninput="profilRecalcul()"/>
+        <div class="field-hint">Ajout&#233; &#224; ton objectif les jours coch&#233;s (et tout jour o&#249; tu enregistres une s&#233;ance), pour ne pas creuser un d&#233;ficit trop fort et prot&#233;ger le muscle.</div>
+      </div>
       <div class="full" id="p-calcul-zone" style="background:var(--green-light);border-radius:12px;padding:12px 14px;display:none;">
         <div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:4px;">Besoins recalcul&#233;s</div>
         <div id="p-calcul-txt" style="font-size:13px;color:var(--text2);line-height:1.6;"></div>
@@ -1087,7 +1102,7 @@ input,select,textarea{caret-color:var(--title);}
     <div style="margin:16px 0 6px;padding:12px 13px;background:var(--card2);border-radius:12px;">
       <div style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:6px;">Comment l'app compte tes calories</div>
       <div style="font-size:10.5px;color:var(--text3);line-height:1.55;">
-        Ton <strong style="color:var(--text2);">objectif</strong> = ta d&#233;pense hors sport <strong style="color:var(--text2);">moins le d&#233;ficit vis&#233;</strong>. C'est une limite d'apport fixe : les jours de s&#233;ance, le sport creuse le d&#233;ficit en plus.<br><br>
+        Ton <strong style="color:var(--text2);">objectif</strong> = ta d&#233;pense hors sport <strong style="color:var(--text2);">moins le d&#233;ficit vis&#233;</strong>. C'est une limite d'apport fixe : les jours de s&#233;ance, le sport creuse le d&#233;ficit en plus, sauf la part rendue par le <strong style="color:var(--text2);">bonus jours de s&#233;ance</strong>.<br><br>
         Le <strong style="color:var(--text2);">bilan du jour</strong>, dans l'onglet Journal, compare ce que tu as <strong style="color:var(--text2);">d&#233;pens&#233;</strong> (vie courante + s&#233;ances) &#224; ce que tu as <strong style="color:var(--text2);">ing&#233;r&#233;</strong>. C'est cet &#233;cart qui fait maigrir ou prendre du poids.
       </div>
     </div>
@@ -2767,15 +2782,23 @@ var DEFICIT_DEFAUT={perte:450,recomp:300,prise:-250};
 var PROT_GKG={perte:2.0,recomp:2.0,prise:1.8};
 function actHorsValide(a){ a=+a; return (a>=1.15&&a<=1.6)?a:1.35; }
 function deficitDefaut(but){ return DEFICIT_DEFAUT.hasOwnProperty(but)?DEFICIT_DEFAUT[but]:300; }
-function calcBesoins(poids,taille,age,sexe,act,but,deficit){
+function mgValide(mg){ mg=+mg; return (mg>=3&&mg<=60)?mg:0; }
+// Metabolisme de base : Katch-McArdle sur la masse maigre si le % de masse grasse est connu, sinon Mifflin-St Jeor
+function calcBmr(poids,taille,age,sexe,mg){
+  mg=mgValide(mg);
+  if(mg) return 370+21.6*poids*(1-mg/100);
+  return sexe==='h'?10*poids+6.25*taille-5*age+5:10*poids+6.25*taille-5*age-161;
+}
+function calcBesoins(poids,taille,age,sexe,act,but,deficit,mg){
   poids=+poids||70; taille=+taille||170; age=+age||30;
-  var bmr=sexe==='h'?10*poids+6.25*taille-5*age+5:10*poids+6.25*taille-5*age-161;
+  var bmr=calcBmr(poids,taille,age,sexe,mg);
   var dep=Math.round(bmr*actHorsValide(act));
   var d=(deficit===undefined||deficit===null||deficit==='')?deficitDefaut(but):Math.round(+deficit)||0;
   // garde-fou : on ne descend jamais sous le metabolisme de base
   var kcal=Math.max(Math.round(bmr), dep-d);
   var prot=Math.round(poids*(PROT_GKG[but]||1.8));
-  var txt='Dépense hors sport ≈ <strong>'+dep+' kcal</strong><br>'
+  var txt='Métabolisme de base ≈ <strong>'+Math.round(bmr)+' kcal</strong>'+(mgValide(mg)?' (masse maigre)':'')+'<br>'
+    +'Dépense hors sport ≈ <strong>'+dep+' kcal</strong><br>'
     +'Objectif d’apport : <strong>'+kcal+' kcal</strong> ('+(d>=0?'déficit ':'surplus ')+Math.abs(d)+' kcal) · <strong>'+prot+' g</strong> de protéines';
   return {kcal:kcal,prot:prot,tdee:dep,bmr:Math.round(bmr),deficit:d,txt:txt};
 }
@@ -2784,7 +2807,7 @@ function appliquerCibles(pr){
   if(!pr) return null;
   pr.act_hors=actHorsValide(pr.act_hors);
   if(pr.deficit===undefined||pr.deficit===null||pr.deficit==='') pr.deficit=deficitDefaut(pr.but);
-  var r=calcBesoins(pr.poids,pr.taille,pr.age,pr.sexe,pr.act_hors,pr.but,pr.deficit);
+  var r=calcBesoins(pr.poids,pr.taille,pr.age,pr.sexe,pr.act_hors,pr.but,pr.deficit,pr.mg_pct);
   pr.kcal_auto=r.kcal; pr.prot_auto=r.prot;
   pr.kcal_cible=(+pr.kcal_manuel>0)?Math.round(+pr.kcal_manuel):r.kcal;
   pr.prot_cible=(+pr.prot_manuel>0)?Math.round(+pr.prot_manuel):r.prot;
@@ -2815,7 +2838,7 @@ function initApp(){
   var ntags=document.getElementById('nutri-hero-tags');
   if(ntags){
     var stk=calcStreak();
-    ntags.innerHTML='<span class="hero-pill">'+profil.kcal_cible+' kcal</span><span class="hero-pill">'+profil.prot_cible+'g prot.</span><span class="hero-pill">'+(profil.but==='perte'?'Perte de poids':profil.but==='recomp'?'Recompo':'Prise muscle')+'</span>'+(stk>1?'<span class="hero-pill">🔥 '+stk+' jours</span>':'');
+    ntags.innerHTML='<span class="hero-pill">'+kcalCibleJour()+' kcal</span><span class="hero-pill">'+profil.prot_cible+'g prot.</span><span class="hero-pill">'+(profil.but==='perte'?'Perte de poids':profil.but==='recomp'?'Recompo':'Prise muscle')+'</span>'+(stk>1?'<span class="hero-pill">🔥 '+stk+' jours</span>':'');
   }
   renderQuickAdds();
   renderEauTile();
@@ -2964,7 +2987,7 @@ function calcFeuQty(a, qty) {
   var protPortion = a.prot * r;
   var lipPortion  = a.lip  * r;
   var glucPortion = a.gluc * r;
-  var kcalCible = profil ? profil.kcal_cible : 2000;
+  var kcalCible = profil ? kcalCibleJour() : 2000;
   var protCible = profil ? profil.prot_cible : 150;
 
   // % de l'objectif journalier couvert par cette portion
@@ -3013,7 +3036,7 @@ function renderAlimentCard(a, qty) {
   var glucP = Math.round(a.gluc*ratio*10)/10;
 
   // % objectif journalier
-  var kcalCible = profil?profil.kcal_cible:2000;
+  var kcalCible = profil ? kcalCibleJour() : 2000;
   var protCible = profil?profil.prot_cible:150;
   var pctKcal = Math.round(kcalP/kcalCible*100);
   var pctProt = Math.round(protP/protCible*100);
@@ -3082,7 +3105,7 @@ function refreshAliment(qty){
   var protP=Math.round(a.prot*ratio*10)/10;
   var lipP =Math.round(a.lip *ratio*10)/10;
   var glucP=Math.round(a.gluc*ratio*10)/10;
-  var kcalCible=profil?profil.kcal_cible:2000;
+  var kcalCible=profil ? kcalCibleJour() : 2000;
   var protCible=profil?profil.prot_cible:150;
   var pctKcal=Math.round(kcalP/kcalCible*100);
   var pctProt=Math.round(protP/protCible*100);
@@ -3127,7 +3150,7 @@ function updateQty(v) { var x=parseInt(v,10); if(currentAliment && x>0) refreshA
 
 function getConseil(a, feuDyn, qty, kcalP, protP, but) {
   var msgs = [];
-  var kcalCible = profil?profil.kcal_cible:2000;
+  var kcalCible = profil ? kcalCibleJour() : 2000;
   var protCible = profil?profil.prot_cible:150;
   var pctKcal = Math.round(kcalP/kcalCible*100);
   var pctProt = Math.round(protP/protCible*100);
@@ -3482,12 +3505,13 @@ function renderJournal(){
   document.getElementById('j-repas').textContent=items.length;
 
   // Objectifs
-  var kcalCible = (profil&&+profil.kcal_cible)||2000;   // limite d'apport, fixe
+  var mc = macrosCibles(todayKey());               // limite d'apport du jour (+ bonus seance)
+  var kcalCible = mc.kcal;
   var sportKcal = sportKcalDay(todayKey());
-  var protCible = profil?profil.prot_cible:150;
-  var lipCible  = Math.round(kcalCible*0.28/9);   // 28% kcal en lipides
-  var glucCible = Math.round(kcalCible*0.45/4);   // 45% kcal en glucides
-  var fibCible  = 30;                              // 30g fibres/jour
+  var protCible = mc.prot;
+  var lipCible  = mc.lip;                          // manuel ou 28 % des kcal
+  var glucCible = mc.gluc;                         // le reste des calories
+  var fibCible  = mc.fib;                          // 30 g fibres/jour
 
   renderRing(totalKcal, kcalCible);
   var restEl=document.getElementById('j-restant');
@@ -3597,7 +3621,7 @@ function renderJournalHero(){
   var jtags=document.getElementById('jour-hero-tags');if(!jtags) return;
   if(!items.length){jtags.innerHTML='<span class="hero-pill">Aucun repas loggé</span>';return;}
   var totalProt=0;items.forEach(function(i){totalProt+=i.prot;});
-  var pct=profil?Math.round(totalKcal/profil.kcal_cible*100):0;
+  var pct=profil?Math.round(totalKcal/kcalCibleJour()*100):0;
   jtags.innerHTML='<span class="hero-pill">'+Math.round(totalProt*10)/10+'g prot.</span><span class="hero-pill">'+pct+'% objectif</span><span class="hero-pill">'+items.length+' aliment'+(items.length>1?'s':'')+'</span>';
 }
 function deleteJournalItem(day,idx){journal[day].splice(idx,1);localStorage.setItem('ns_journal',JSON.stringify(journal));renderJournal();}
@@ -3619,7 +3643,7 @@ function fmtDuree(sec){
 
 // Trois vignettes compactes : corps / sport / limite
 function bilanChips(base,sport){
-  var limite=(profil&&+profil.kcal_cible)||2000;
+  var limite=kcalCibleJour();
   var pasK=pasKcalDay();
   base=base-pasK;   // la vignette "corps" montre le metabolisme+quotidien SANS les pas
   function chip(ic,val,lbl,col){
@@ -4013,7 +4037,7 @@ function importData(input){
 
 // ===================== PROFIL =====================
 function showModal(id){
-  if(id==='modal-profil'&&profil){ if(typeof renderThemePicker==='function') renderThemePicker();document.getElementById('p-prenom').value=profil.prenom||'';document.getElementById('p-age').value=profil.age||'';document.getElementById('p-poids').value=profil.poids||'';document.getElementById('p-taille').value=profil.taille||'';document.getElementById('p-objectif').value=profil.objectif||'';document.getElementById('p-sexe').value=profil.sexe||'h';document.getElementById('p-activite').value=String(actHorsValide(profil.act_hors));document.getElementById('p-but').value=profil.but||'perte';document.getElementById('p-deficit').value=(profil.deficit!=null?profil.deficit:deficitDefaut(profil.but));document.getElementById('p-kcal-manuel').value=profil.kcal_manuel||'';document.getElementById('p-prot-manuel').value=profil.prot_manuel||'';profilRecalcul();}
+  if(id==='modal-profil'&&profil){ if(typeof renderThemePicker==='function') renderThemePicker();document.getElementById('p-prenom').value=profil.prenom||'';document.getElementById('p-age').value=profil.age||'';document.getElementById('p-poids').value=profil.poids||'';document.getElementById('p-taille').value=profil.taille||'';document.getElementById('p-objectif').value=profil.objectif||'';document.getElementById('p-sexe').value=profil.sexe||'h';document.getElementById('p-activite').value=String(actHorsValide(profil.act_hors));document.getElementById('p-but').value=profil.but||'perte';document.getElementById('p-deficit').value=(profil.deficit!=null?profil.deficit:deficitDefaut(profil.but));document.getElementById('p-kcal-manuel').value=profil.kcal_manuel||'';document.getElementById('p-prot-manuel').value=profil.prot_manuel||'';document.getElementById('p-lip-manuel').value=profil.lip_manuel||'';document.getElementById('p-mg').value=profil.mg_pct||'';document.getElementById('p-bonus-seance').value=profil.bonus_seance||'';var js=profil.jours_seance||[];document.querySelectorAll('#p-jours-seance .jour-chip').forEach(function(b){ b.classList.toggle('on', js.indexOf(+b.getAttribute('data-j'))>=0); });profilRecalcul();}
   document.getElementById(id).classList.remove('hidden');
   document.body.classList.add('modal-open');
 }
@@ -4028,9 +4052,18 @@ function lireProfilForm(){
     objectif:+v('p-objectif'), sexe:v('p-sexe'), act_hors:+v('p-activite'), but:v('p-but'),
     deficit:v('p-deficit')===''?deficitDefaut(v('p-but')):Math.round(+v('p-deficit')),
     kcal_manuel:+v('p-kcal-manuel')>0?Math.round(+v('p-kcal-manuel')):0,
-    prot_manuel:+v('p-prot-manuel')>0?Math.round(+v('p-prot-manuel')):0
+    prot_manuel:+v('p-prot-manuel')>0?Math.round(+v('p-prot-manuel')):0,
+    lip_manuel:+v('p-lip-manuel')>0?Math.round(+v('p-lip-manuel')):0,
+    mg_pct:mgValide(String(v('p-mg')).replace(',','.')),
+    bonus_seance:+v('p-bonus-seance')>0?Math.round(+v('p-bonus-seance')):0,
+    jours_seance:joursSeanceForm()
   };
 }
+function joursSeanceForm(){
+  var out=[]; document.querySelectorAll('#p-jours-seance .jour-chip.on').forEach(function(b){ out.push(+b.getAttribute('data-j')); });
+  return out;
+}
+function toggleJourSeance(btn){ btn.classList.toggle('on'); profilRecalcul(); }
 function saveProfil(){
   var f=lireProfilForm();
   if(!(f.poids>25&&f.poids<350&&f.taille>100&&f.taille<250&&f.age>10&&f.age<110)){ toast('Vérifie âge, poids et taille'); return; }
@@ -4042,12 +4075,21 @@ function saveProfil(){
 }
 function profilRecalcul(){
   var f=lireProfilForm();
-  var r=calcBesoins(f.poids||(profil&&profil.poids),f.taille||(profil&&profil.taille),f.age||(profil&&profil.age),f.sexe,f.act_hors,f.but,f.deficit);
+  var r=calcBesoins(f.poids||(profil&&profil.poids),f.taille||(profil&&profil.taille),f.age||(profil&&profil.age),f.sexe,f.act_hors,f.but,f.deficit,f.mg_pct);
   var txt=r.txt;
+  var kBase=f.kcal_manuel||r.kcal, pBase=f.prot_manuel||r.prot;
+  function mac(k){ var l=f.lip_manuel||Math.round(k*0.28/9); return l+' g lip. · '+Math.max(0,Math.round((k-pBase*4-l*9)/4))+' g gluc.'; }
+  if(f.bonus_seance){
+    txt+='<br>Jours de séance : <strong>'+(kBase+f.bonus_seance)+' kcal</strong> ('+mac(kBase+f.bonus_seance)+')'
+      +'<br>Jours de repos : <strong>'+kBase+' kcal</strong> ('+mac(kBase)+')';
+  } else {
+    txt+='<br>Macros : '+mac(kBase);
+  }
   if(f.kcal_manuel||f.prot_manuel){
     txt+='<br><span style="color:var(--title);">Valeurs manuelles appliquées : '
       +(f.kcal_manuel?f.kcal_manuel+' kcal':r.kcal+' kcal (auto)')+' · '+(f.prot_manuel?f.prot_manuel+' g':r.prot+' g (auto)')+'</span>';
   }
+  if(f.kcal_manuel && f.kcal_manuel<r.bmr) txt+='<br><span style="color:#FBCB7B;">Ton objectif manuel est sous ton métabolisme de base ('+r.bmr+' kcal) : risque de perte de muscle.</span>';
   if(r.deficit>500) txt+='<br><span style="color:#FBCB7B;">Au-delà de 500 kcal de déficit, le risque de perdre du muscle augmente.</span>';
   document.getElementById('p-calcul-txt').innerHTML=txt;document.getElementById('p-calcul-zone').style.display='block';
 }
@@ -4449,9 +4491,7 @@ var ACT_HORS_SPORT=1.35;   // metabolisme + vie courante, hors seances
 
 function bmrProfil(){
   if(!profil||!profil.poids||!profil.taille||!profil.age||!profil.sexe) return null;
-  return profil.sexe==='h'
-    ? 10*profil.poids+6.25*profil.taille-5*profil.age+5
-    : 10*profil.poids+6.25*profil.taille-5*profil.age-161;
+  return calcBmr(+profil.poids,+profil.taille,+profil.age,profil.sexe,profil.mg_pct);
 }
 // Le facteur 1,35 suppose deja une marche moyenne : on ne compte donc
 // QUE les pas au-dela de cette base, pour ne pas les compter deux fois.
@@ -4482,6 +4522,28 @@ function deficitCible(){
 }
 // L'objectif reste une limite fixe : ces deux fonctions ne servent plus qu'a la compatibilite
 function kcalBaseJour(){ return (profil&&+profil.kcal_cible)||2000; }
+// ---------- Cibles du jour ----------
+// Objectif de base + bonus les jours de seance (jours coches ou seance enregistree).
+function jourSemaineDeCle(key){ var p=String(key||todayKey()).split('-'); return new Date(+p[0],+p[1]-1,+p[2]).getDay(); }
+function estJourSeance(key){
+  key=key||todayKey();
+  var js=(profil&&profil.jours_seance)||[];
+  if(js.indexOf(jourSemaineDeCle(key))>=0) return true;
+  return seancesDuJour(key).length>0;
+}
+function kcalCibleJour(key){
+  var base=(profil&&+profil.kcal_cible)||2000;
+  var bonus=(profil&&+profil.bonus_seance)||0;
+  return base+((bonus>0&&estJourSeance(key))?bonus:0);
+}
+// Proteines fixes, lipides manuels ou 28 % des kcal, glucides = le reste
+function macrosCibles(key){
+  var kcal=kcalCibleJour(key);
+  var prot=(profil&&+profil.prot_cible)||150;
+  var lip=(profil&&+profil.lip_manuel>0)?Math.round(+profil.lip_manuel):Math.round(kcal*0.28/9);
+  var gluc=Math.max(0,Math.round((kcal-prot*4-lip*9)/4));
+  return {kcal:kcal,prot:prot,lip:lip,gluc:gluc,fib:30};
+}
 function sportKcalCompte(){ return false; }
 
 function routineExos(r){
@@ -5114,12 +5176,13 @@ function resteDuJour(){
   var items=journal[todayKey()]||[];
   var kcal=0, prot=0, lip=0, gluc=0, fib=0;
   items.forEach(function(it){ kcal+=it.kcal||0; prot+=it.prot||0; lip+=it.lip||0; gluc+=it.gluc||0; fib+=it.fib||0; });
-  var cKcal=(profil&&+profil.kcal_cible)||2000;
-  var cProt=(profil&&+profil.prot_cible)||150;
+  var mc=macrosCibles(todayKey());
+  var cKcal=mc.kcal;
+  var cProt=mc.prot;
   return {
     kcal:Math.round(cKcal-kcal), prot:Math.round((cProt-prot)*10)/10,
-    lip:Math.round((Math.round(cKcal*0.28/9)-lip)*10)/10,
-    gluc:Math.round((Math.round(cKcal*0.45/4)-gluc)*10)/10,
+    lip:Math.round((mc.lip-lip)*10)/10,
+    gluc:Math.round((mc.gluc-gluc)*10)/10,
     fib:Math.round((30-fib)*10)/10,
     consomme:Math.round(kcal), nbItems:items.length,
     cibleKcal:cKcal, cibleProt:cProt
@@ -5147,8 +5210,8 @@ function renderReste(){
         : (r.nbItems? r.consomme+' kcal consomm\u00e9es sur '+r.cibleKcal : 'Aucun repas enregistr\u00e9 pour l\'instant.'))+'</div>'
     +'<div class="reste-jauges">'
       +jauge('Prot\u00e9ines', r.prot, r.cibleProt, 'g', '#60A5FA')
-      +jauge('Glucides', r.gluc, Math.round(r.cibleKcal*0.45/4), 'g', '#A78BFA')
-      +jauge('Lipides', r.lip, Math.round(r.cibleKcal*0.28/9), 'g', '#F5A524')
+      +jauge('Glucides', r.gluc, macrosCibles(todayKey()).gluc, 'g', '#A78BFA')
+      +jauge('Lipides', r.lip, macrosCibles(todayKey()).lip, 'g', '#F5A524')
       +jauge('Fibres', r.fib, 30, 'g', '#2DD4BF')
     +'</div>';
 }
