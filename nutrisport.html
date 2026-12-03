@@ -296,7 +296,9 @@ input.wset-in::placeholder{color:var(--text3);font-weight:400;font-size:12px;}
 .bilan-fill.app{background:var(--y-grad);}
 .bilan-val{font-size:12.5px;font-weight:800;color:var(--text);text-align:right;font-variant-numeric:tabular-nums;}
 .bilan-res{font-size:17px;font-weight:800;margin-top:11px;letter-spacing:-.01em;}
+.bilan-obj{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:999px;background:var(--green-light);color:var(--green);font-size:11px;font-weight:700;}
 .bilan-msg{font-size:11px;color:var(--text3);margin-top:3px;line-height:1.45;}
+.wc-moy{text-align:center;font-size:11px;color:var(--text3);margin-top:6px;}
 .wc-leg{display:flex;justify-content:center;gap:12px;margin-top:8px;font-size:9px;color:var(--text3);}
 .wc-dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle;}
 .bilan-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:13px;padding-top:12px;border-top:1px solid var(--border);}
@@ -1074,10 +1076,13 @@ input,select,textarea{caret-color:var(--title);}
           <option value="perte">Perte de poids</option><option value="recomp">Recomposition</option><option value="prise">Prise de muscle</option>
         </select>
       </div>
-      <div class="full"><label>D&#233;ficit vis&#233; (kcal / jour)</label>
+      <div><label>D&#233;ficit min (kcal/j)</label>
         <input type="number" inputmode="numeric" id="p-deficit" step="50" oninput="profilRecalcul()"/>
-        <div class="field-hint">Recompo&nbsp;: 300 &#224; 500. Valeur n&#233;gative = surplus (prise de muscle).</div>
       </div>
+      <div><label>D&#233;ficit max (kcal/j)</label>
+        <input type="number" inputmode="numeric" id="p-deficit-max" step="50" placeholder="auto" oninput="profilRecalcul()"/>
+      </div>
+      <div class="full"><div class="field-hint" style="margin-top:0;">Ta zone d'objectif, affich&#233;e dans le bilan du jour et le graphique 7 jours. Recompo&nbsp;: 300 &#224; 500. Max vide = min + 200. Valeur n&#233;gative = surplus (prise de muscle).</div></div>
       <div><label>Calories (manuel)</label><input type="number" inputmode="numeric" id="p-kcal-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
       <div><label>Prot&#233;ines g (manuel)</label><input type="number" inputmode="numeric" id="p-prot-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
       <div><label>Lipides g (manuel)</label><input type="number" inputmode="numeric" id="p-lip-manuel" placeholder="auto" oninput="profilRecalcul()"/></div>
@@ -2874,7 +2879,7 @@ function initApp(){
   var ntags=document.getElementById('nutri-hero-tags');
   if(ntags){
     var stk=calcStreak();
-    ntags.innerHTML='<span class="hero-pill">'+kcalCibleJour()+' kcal</span><span class="hero-pill">'+profil.prot_cible+'g prot.</span><span class="hero-pill">'+(profil.but==='perte'?'Perte de poids':profil.but==='recomp'?'Recompo':'Prise muscle')+'</span>'+(stk>1?'<span class="hero-pill">🔥 '+stk+' jours</span>':'');
+    ntags.innerHTML='<span class="hero-pill">'+kcalCibleJour()+' kcal</span><span class="hero-pill">'+profil.prot_cible+'g prot.</span><span class="hero-pill">'+(profil.but==='perte'?'Perte de poids':profil.but==='recomp'?'Recompo':'Prise muscle')+'</span><span class="hero-pill">\uD83C\uDFAF '+zoneTxt()+'</span>'+(stk>1?'<span class="hero-pill">🔥 '+stk+' jours</span>':'');
   }
   renderQuickAdds();
   renderEauTile();
@@ -3609,7 +3614,8 @@ function renderJournal(){
   var js2=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
   hist.innerHTML=days.map(function(day){
     var tkc=0,tp=0;day.items.forEach(function(i){tkc+=i.kcal;tp+=i.prot;});
-    var pct=Math.min(100,Math.round(tkc/kcalCible*100));
+    var cj=kcalCibleJour(day.k);
+    var pct=Math.min(100,Math.round(tkc/cj*100));
     var barColor=pct>105?'#F87171':pct>80?'#35D08F':'#F5A524';
     return '<div class="card-sm" style="display:flex;align-items:center;gap:10px;">'
       +'<div style="width:40px;height:40px;border-radius:50%;background:var(--green-light);border:1px solid var(--green-mid);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;">'
@@ -3707,6 +3713,7 @@ function renderBilan(apport, sportKcal){
 
   var bilan=depense-apport;           // >0 : deficit
   var cible=deficitCible();
+  var z=zoneDeficit();
 
   // Journee a peine commencee : on affiche le bilan, mais sans message alarmiste
   if(false){
@@ -3742,10 +3749,12 @@ function renderBilan(apport, sportKcal){
   } else if(apport===0){
     msg='Journ\u00e9e \u00e0 peine commenc\u00e9e \u2014 ajoute tes repas pour un bilan repr\u00e9sentatif.';
   } else if(cible>0){                            // objectif de perte / recomposition
-    if(!deficit) msg='Objectif : d\u00e9penser environ '+cible+' kcal de plus que ton apport.';
-    else if(bilan>cible*2.2) msg='D\u00e9ficit important \u2014 vise plut\u00f4t '+cible+' kcal/jour et assure-toi de manger assez.';
-    else if(bilan>=cible*0.7) msg='Dans la cible ('+cible+' kcal/jour) \u2713';
-    else msg='Objectif : '+cible+' kcal de d\u00e9ficit par jour.';
+    // Ce qu'il reste a manger pour finir la journee dans la zone
+    var mangeMin=Math.max(0,Math.round(bilan-z.max)), mangeMax=Math.round(bilan-z.min);
+    if(dansZone(bilan,z)) msg='Dans ton objectif \u2713'+(mangeMax>0?' Tu peux encore manger jusqu\u2019\u00e0 <strong style="color:var(--text2);">'+mangeMax+' kcal</strong> en restant dedans.':'');
+    else if(bilan>z.max) msg='Pour finir dans ton objectif : encore <strong style="color:var(--text2);">'+mangeMin+' \u00e0 '+mangeMax+' kcal</strong> \u00e0 manger aujourd\u2019hui.';
+    else if(deficit) msg='D\u00e9ficit sous ton objectif ('+z.min+' min). Plut\u00f4t que de moins manger, ajoute des pas.';
+    else msg='Surplus aujourd\u2019hui : ton objectif est un d\u00e9ficit de '+z.min+' \u00e0 '+z.max+' kcal.';
   } else {                                       // objectif de prise de masse
     var surplus=-cible;
     if(deficit) msg='Objectif : manger environ '+surplus+' kcal de plus que ta d\u00e9pense.';
@@ -3766,6 +3775,7 @@ function renderBilan(apport, sportKcal){
       +'<div class="bilan-val">'+apport+'</div>'
     +'</div>'
     +'<div class="bilan-res" style="color:'+col+';">'+fleche+' '+mot+' de '+Math.abs(bilan)+' kcal</div>'
+    +'<div class="bilan-obj">\uD83C\uDFAF Objectif : '+zoneTxt(z)+' / jour</div>'
     +'<div class="bilan-msg">'+msg+'</div>'
     +bilanChips(base,sportKcal);
 }
@@ -3866,6 +3876,8 @@ function poidsSave(){
   if(ex) ex.kg=v; else poids.push({k:k,kg:v,t:Date.now()});
   poids.sort(function(a,b){return (a.t||0)-(b.t||0);});
   localStorage.setItem('ns_poids',JSON.stringify(poids));
+  // Le poids du jour devient le poids du profil : metabolisme, proteines auto et eau suivent
+  if(profil){ profil.poids=v; appliquerCibles(profil); localStorage.setItem('ns_profil',JSON.stringify(profil)); if(typeof renderJournal==='function') renderJournal(); }
   inp.value='';
   renderPoids();
   toast('Poids enregistr\u00e9 \u2705');
@@ -3916,6 +3928,7 @@ function renderWeekChart(kcalCible){
   var el=document.getElementById('week-chart'); if(!el) return;
   var js2=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
   var cible=deficitCible();
+  var z=zoneDeficit();
   var jours=[];
   for(var i=6;i>=0;i--){
     var d=new Date(); d.setDate(d.getDate()-i);
@@ -3931,15 +3944,9 @@ function renderWeekChart(kcalCible){
   //   VERT  = dans la cible · AMBRE = hors cible (trop peu/trop) · BLEU = mauvais cote
   var C_OK='#35D08F', C_HORS='#F5A524', C_MAUVAIS='#3B82F6';
   function couleur(b){
-    if(cible>0){                                  // objectif de deficit (perte/recomp)
-      if(b<=0) return C_MAUVAIS;                   // surplus alors qu'on vise un deficit
-      if(b>=cible*0.7 && b<=cible*2.2) return C_OK;
-      return C_HORS;                              // deficit trop faible ou trop important
-    }
-    var s=-cible;                                 // objectif de surplus (prise)
-    if(b>=0) return C_MAUVAIS;                     // deficit alors qu'on vise un surplus
-    if(-b>=s*0.7 && -b<=s*2.2) return C_OK;
-    return C_HORS;
+    if(z.type==='deficit'){ if(b<=0) return C_MAUVAIS; }   // surplus alors qu'on vise un deficit
+    else if(b>=0) return C_MAUVAIS;                         // deficit alors qu'on vise un surplus
+    return dansZone(b,z) ? C_OK : C_HORS;
   }
 
   var vals=jours.filter(function(j){return j.bilan!==null;}).map(function(j){return j.bilan;});
@@ -3947,8 +3954,8 @@ function renderWeekChart(kcalCible){
     el.innerHTML='<div style="font-size:11.5px;color:var(--text3);text-align:center;padding:22px 0;">Enregistre tes repas pour voir ton bilan des 7 derniers jours.</div>';
     return;
   }
-  var maxPos=Math.max(0, Math.max.apply(null,vals), cible>0?cible:0);
-  var maxNeg=Math.max(0, -Math.min.apply(null,vals), cible<0?-cible:0);
+  var maxPos=Math.max(0, Math.max.apply(null,vals), z.max>0?z.max:0);
+  var maxNeg=Math.max(0, -Math.min.apply(null,vals), z.min<0?-z.min:0);
   if(maxPos===0 && maxNeg===0) maxPos=1;
 
   // Geometrie : bandes reservees en haut/bas pour les valeurs chiffrees,
@@ -3990,14 +3997,21 @@ function renderWeekChart(kcalCible){
     barres+='<text x="'+cx.toFixed(1)+'" y="'+labelY+'" text-anchor="middle" font-size="10" font-weight="'+(j.today?'700':'400')+'" fill="'+(j.today?'#35D08F':'var(--text3)')+'">'+j.lbl+'</text>';
   });
 
-  var cy=Y(cible).toFixed(1);
+  var yA=Y(z.max), yB=Y(z.min);
+  var zt=Math.min(yA,yB), zh=Math.max(Math.abs(yB-yA),1);
+  // Moyenne sur les journees terminees (aujourd'hui est encore en cours)
+  var finis=jours.filter(function(j){return j.bilan!==null && !j.today;}).map(function(j){return j.bilan;});
+  var moy=finis.length?Math.round(finis.reduce(function(a,b){return a+b;},0)/finis.length):null;
+  var moyCol=moy===null?'var(--text3)':couleur(moy);
+  var sgn=function(b){ var a=-Math.round(b); return (a>0?'+':'')+a; };
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:auto;display:block;">'
+    +'<rect x="'+P+'" y="'+zt.toFixed(1)+'" width="'+(W-2*P)+'" height="'+zh.toFixed(1)+'" fill="#35D08F" opacity="0.2"/>'
     +'<line x1="'+P+'" y1="'+zeroY.toFixed(1)+'" x2="'+(W-P)+'" y2="'+zeroY.toFixed(1)+'" stroke="var(--border)" stroke-width="1"/>'
-    +'<line x1="'+P+'" y1="'+cy+'" x2="'+(W-P)+'" y2="'+cy+'" stroke="#35D08F" stroke-width="1" stroke-dasharray="4 4" opacity="0.55"/>'
-    +'<text x="'+(W-P)+'" y="'+(+cy-3)+'" text-anchor="end" font-size="8" fill="#35D08F" opacity="0.85">objectif '+(cible>0?'-':'+')+Math.abs(cible)+'</text>'
     +barres+'</svg>'
+    +(moy===null?'':'<div class="wc-moy">Moyenne sur '+finis.length+' jour'+(finis.length>1?'s':'')+' termin\u00e9'+(finis.length>1?'s':'')+' : <strong style="color:'+moyCol+';">'+sgn(moy)+' kcal/j</strong> \u00b7 objectif '+sgn(z.min)+' \u00e0 '+sgn(z.max)+'</div>')
     +'<div class="wc-leg"><span><span class="wc-dot" style="background:#35D08F;"></span>dans la cible</span>'
     +'<span><span class="wc-dot" style="background:#F5A524;"></span>hors cible</span>'
+    +'<span><span class="wc-dot" style="background:#35D08F;opacity:.35;border-radius:2px;"></span>zone objectif</span>'
     +'<span><span class="wc-dot" style="background:#3B82F6;"></span>'+(cible>0?'surplus':'d\u00e9ficit')+'</span></div>';
 }
 
@@ -4073,7 +4087,7 @@ function importData(input){
 
 // ===================== PROFIL =====================
 function showModal(id){
-  if(id==='modal-profil'&&profil){ if(typeof renderThemePicker==='function') renderThemePicker();document.getElementById('p-prenom').value=profil.prenom||'';document.getElementById('p-age').value=profil.age||'';document.getElementById('p-poids').value=profil.poids||'';document.getElementById('p-taille').value=profil.taille||'';document.getElementById('p-objectif').value=profil.objectif||'';document.getElementById('p-sexe').value=profil.sexe||'h';document.getElementById('p-activite').value=String(actHorsValide(profil.act_hors));document.getElementById('p-but').value=profil.but||'perte';document.getElementById('p-deficit').value=(profil.deficit!=null?profil.deficit:deficitDefaut(profil.but));document.getElementById('p-kcal-manuel').value=profil.kcal_manuel||'';document.getElementById('p-prot-manuel').value=profil.prot_manuel||'';document.getElementById('p-lip-manuel').value=profil.lip_manuel||'';document.getElementById('p-mg').value=profil.mg_pct||'';document.getElementById('p-bonus-seance').value=profil.bonus_seance||'';var js=profil.jours_seance||[];document.querySelectorAll('#p-jours-seance .jour-chip').forEach(function(b){ b.classList.toggle('on', js.indexOf(+b.getAttribute('data-j'))>=0); });profilRecalcul();}
+  if(id==='modal-profil'&&profil){ if(typeof renderThemePicker==='function') renderThemePicker();document.getElementById('p-prenom').value=profil.prenom||'';document.getElementById('p-age').value=profil.age||'';document.getElementById('p-poids').value=profil.poids||'';document.getElementById('p-taille').value=profil.taille||'';document.getElementById('p-objectif').value=profil.objectif||'';document.getElementById('p-sexe').value=profil.sexe||'h';document.getElementById('p-activite').value=String(actHorsValide(profil.act_hors));document.getElementById('p-but').value=profil.but||'perte';document.getElementById('p-deficit').value=(profil.deficit!=null?profil.deficit:deficitDefaut(profil.but));document.getElementById('p-deficit-max').value=profil.deficit_max||'';document.getElementById('p-kcal-manuel').value=profil.kcal_manuel||'';document.getElementById('p-prot-manuel').value=profil.prot_manuel||'';document.getElementById('p-lip-manuel').value=profil.lip_manuel||'';document.getElementById('p-mg').value=profil.mg_pct||'';document.getElementById('p-bonus-seance').value=profil.bonus_seance||'';var js=profil.jours_seance||[];document.querySelectorAll('#p-jours-seance .jour-chip').forEach(function(b){ b.classList.toggle('on', js.indexOf(+b.getAttribute('data-j'))>=0); });profilRecalcul();}
   document.getElementById(id).classList.remove('hidden');
   document.body.classList.add('modal-open');
 }
@@ -4087,6 +4101,7 @@ function lireProfilForm(){
     prenom:v('p-prenom').trim(), age:+v('p-age'), poids:+v('p-poids'), taille:+v('p-taille'),
     objectif:+v('p-objectif'), sexe:v('p-sexe'), act_hors:+v('p-activite'), but:v('p-but'),
     deficit:v('p-deficit')===''?deficitDefaut(v('p-but')):Math.round(+v('p-deficit')),
+    deficit_max:+v('p-deficit-max')>0?Math.round(+v('p-deficit-max')):0,
     kcal_manuel:+v('p-kcal-manuel')>0?Math.round(+v('p-kcal-manuel')):0,
     prot_manuel:+v('p-prot-manuel')>0?Math.round(+v('p-prot-manuel')):0,
     lip_manuel:+v('p-lip-manuel')>0?Math.round(+v('p-lip-manuel')):0,
@@ -4124,6 +4139,12 @@ function profilRecalcul(){
   if(f.kcal_manuel||f.prot_manuel){
     txt+='<br><span style="color:var(--title);">Valeurs manuelles appliquées : '
       +(f.kcal_manuel?f.kcal_manuel+' kcal':r.kcal+' kcal (auto)')+' · '+(f.prot_manuel?f.prot_manuel+' g':r.prot+' g (auto)')+'</span>';
+  }
+  if(r.deficit>0){
+    var dMax=f.deficit_max>r.deficit?f.deficit_max:r.deficit+200;
+    txt+='<br>Zone d’objectif : <strong>déficit '+r.deficit+'–'+dMax+' kcal/jour</strong>';
+    txt+='<br>Déficit prévu jour de repos ≈ <strong>'+(r.tdee-kBase)+' kcal</strong> + tes pas au-delà de 5 000';
+    if(f.bonus_seance) txt+='<br>Déficit prévu jour de séance ≈ <strong>'+(r.tdee-kBase-f.bonus_seance)+' kcal</strong> + ta séance + tes pas';
   }
   if(f.kcal_manuel && f.kcal_manuel<r.bmr) txt+='<br><span style="color:#FBCB7B;">Ton objectif manuel est sous ton métabolisme de base ('+r.bmr+' kcal) : risque de perte de muscle.</span>';
   if(r.deficit>500) txt+='<br><span style="color:#FBCB7B;">Au-delà de 500 kcal de déficit, le risque de perdre du muscle augmente.</span>';
@@ -4558,6 +4579,21 @@ function deficitCible(){
 }
 // L'objectif reste une limite fixe : ces deux fonctions ne servent plus qu'a la compatibilite
 function kcalBaseJour(){ return (profil&&+profil.kcal_cible)||2000; }
+// Zone d'objectif du bilan (depense - apport). Deficit : [min, max]. Surplus : [-max, -min].
+function zoneDeficit(){
+  var c=deficitCible();
+  if(c>0){
+    var mx=(profil&&+profil.deficit_max>c)?+profil.deficit_max:c+200;
+    return {min:c, max:mx, type:'deficit'};
+  }
+  var s=-c||250;
+  return {min:-(s+200), max:-s, type:'surplus'};
+}
+function zoneTxt(z){
+  z=z||zoneDeficit();
+  return z.type==='deficit' ? ('d\u00e9ficit '+z.min+'\u2013'+z.max+' kcal') : ('surplus '+(-z.max)+'\u2013'+(-z.min)+' kcal');
+}
+function dansZone(b,z){ z=z||zoneDeficit(); return b>=z.min && b<=z.max; }
 // ---------- Cibles du jour ----------
 // Objectif de base + bonus les jours de seance (jours coches ou seance enregistree).
 function jourSemaineDeCle(key){ var p=String(key||todayKey()).split('-'); return new Date(+p[0],+p[1]-1,+p[2]).getDay(); }

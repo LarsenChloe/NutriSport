@@ -27,6 +27,7 @@ Application web (PWA) de suivi **nutrition + musculation**, pensée pour l'iPhon
 | **Protéines** | 2,0 g/kg (perte, recompo) · 1,8 g/kg (prise), modifiable |
 | **Jours de séance** | objectif + bonus (kcal) les jours cochés ou quand une séance est enregistrée |
 | **Lipides / glucides** | lipides manuels ou 28 % des kcal · glucides = le reste |
+| **Zone de déficit** | déficit min – max (ex. 300–500), visible dans l'accueil, le bilan du jour (avec ce qu'il reste à manger) et le graphique 7 jours |
 | Bilan du jour | (dépense hors sport + pas au-delà de 5 000 + séances) − apport |
 
 L'objectif est une limite fixe : les jours de séance, le sport creuse le déficit en plus. Les calories et les protéines peuvent aussi être fixées à la main dans le profil.
