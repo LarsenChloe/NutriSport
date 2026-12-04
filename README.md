@@ -8,6 +8,7 @@ Application web (PWA) de suivi **nutrition + musculation**, pensée pour l'iPhon
   - Recherche parmi environ 960 aliments, avec un code couleur (vert / orange / rouge) et des conseils selon ton objectif.
   - Scan de code-barres et aliments personnalisés.
   - Constructeur de plats et de recettes.
+  - **Mode de cuisson** : huile d'olive, beurre végétal ou sans matière grasse, avec la dose (1 c. à café ou 1 c. à soupe), ajouté aux calories et aux lipides. Pour les aliments qui se cuisent forcément (œufs au plat, steaks, escalopes…), la dernière matière grasse utilisée est proposée d'office.
 - **Journal**
   - Anneau calorique, macros (protéines, lipides, glucides, fibres) et bilan énergétique du jour.
   - Hydratation, pas, courbe de poids et bilan des 7 derniers jours.
@@ -55,4 +56,4 @@ icons/                  icônes 180 / 192 / 512 / maskable
 apple-touch-icon.png    icône iOS 180 px
 ```
 
-Les valeurs nutritionnelles sont indicatives. Les données de référence pour la France sont celles de la table [Ciqual de l'Anses](https://ciqual.anses.fr/).
+Les valeurs nutritionnelles sont indicatives. Les données de référence pour la France sont celles de la table [Ciqual de l'Anses](https://ciqual.anses.fr/) (version 2025). Toutes les valeurs sont données **pour 100 g** ; les aliments vendus à l'unité (biscuits, portions de fromage, verres…) ont en plus une portion par défaut. Les glucides s'entendent **hors fibres**, comme sur les étiquettes françaises. Les viandes sont comptées **cuites sans matière grasse** : la matière grasse se rajoute avec le mode de cuisson.
