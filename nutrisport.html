@@ -3381,7 +3381,7 @@ function renderPlatCuisson(){
 function platAddCuisson(k){
   var a=cuissonAliment(k); if(!a) return;
   var ex=platIngredients.find(function(i){return i.aliment.n===a.n;});
-  if(ex) ex.qty+=maaDose; else platIngredients.push({aliment:a,qty:maaDose});
+  var g=doseDe(k); if(ex) ex.qty+=g; else platIngredients.push({aliment:a,qty:g});
   renderPlatIngredients();
 }
 function platRemove(idx){platIngredients.splice(idx,1);renderPlatIngredients();}
@@ -3492,9 +3492,15 @@ var CUISSONS={
   olive:{label:'Huile d\u2019olive',court:'huile d\u2019olive',aliment:"Huile d'olive"},
   vegetal:{label:'Beurre v\u00e9g\u00e9tal',court:'beurre v\u00e9g\u00e9tal',aliment:'Beurre v\u00e9g\u00e9tal'}
 };
-var DOSES_CUISSON=[{g:5,label:'1 c. \u00e0 caf\u00e9 (5 g)'},{g:10,label:'1 c. \u00e0 soupe (10 g)'}];
+// Doses realistes : l'huile se verse, le beurre vegetal se prend en noisette / noix
+var DOSES_CUISSON={
+  olive:[{g:3,label:'1 filet (3 g)'},{g:5,label:'1 c. \u00e0 caf\u00e9 (5 g)'},{g:12,label:'1 c. \u00e0 soupe (12 g)'}],
+  vegetal:[{g:5,label:'1 noisette (5 g)'},{g:10,label:'1 noix (10 g)'},{g:15,label:'1 c. \u00e0 soupe (15 g)'}]
+};
 var maaCuisson='aucune';
-var maaDose=safeLoad('ns_cuisson_dose',5);
+var maaDoses=safeLoad('ns_cuisson_doses',{olive:5,vegetal:5}); // derniere dose utilisee, par matiere grasse
+function doseDe(type){ var g=maaDoses&&maaDoses[type]; return g>0?g:5; }
+var maaDose=5;
 var maaDernier=safeLoad('ns_cuisson_type','olive'); // derniere matiere grasse choisie
 function estMGCuisson(nom){ return Object.keys(CUISSONS).some(function(k){return CUISSONS[k].aliment===nom;}); }
 function cuissonAliment(type){ var c=CUISSONS[type]; return c&&c.aliment?ALIMENTS.find(function(a){return a.n===c.aliment;}):null; }
@@ -3504,12 +3510,22 @@ function renderMaaCuisson(){
     return '<button type="button" class="chip'+(maaCuisson===k?' active':'')+'" onclick="setMaaCuisson(\''+k+'\')">'+CUISSONS[k].label+'</button>';
   }).join('');
   dz.style.display=maaCuisson==='aucune'?'none':'flex';
-  dz.innerHTML=DOSES_CUISSON.map(function(d){
+  if(maaCuisson==='aucune'){ dz.innerHTML=''; return; }
+  dz.innerHTML=DOSES_CUISSON[maaCuisson].map(function(d){
     return '<button type="button" class="chip'+(maaDose===d.g?' active':'')+'" onclick="setMaaDose('+d.g+')">'+d.label+'</button>';
-  }).join('');
+  }).join('')
+    +'<span style="display:inline-flex;align-items:center;gap:4px;"><input type="number" id="maa-dose-g" min="1" max="100" inputmode="numeric" value="'+maaDose+'" oninput="setMaaDose(this.value,true)" style="width:58px;height:34px;margin:0;text-align:center;font-weight:700;" /><span style="font-size:12px;color:var(--text3);">g</span></span>';
 }
-function setMaaCuisson(k){ maaCuisson=k; if(k!=='aucune'){ maaDernier=k; try{localStorage.setItem('ns_cuisson_type',JSON.stringify(k));}catch(e){} } renderMaaCuisson(); maaUpdate(); }
-function setMaaDose(g){ maaDose=g; try{localStorage.setItem('ns_cuisson_dose',JSON.stringify(g));}catch(e){} renderMaaCuisson(); maaUpdate(); }
+function setMaaCuisson(k){ maaCuisson=k; if(k!=='aucune') maaDose=doseDe(k); if(k!=='aucune'){ maaDernier=k; try{localStorage.setItem('ns_cuisson_type',JSON.stringify(k));}catch(e){} } renderMaaCuisson(); maaUpdate(); }
+function setMaaDose(g,saisie){
+  g=Math.round(parseFloat(g)); if(!(g>0)) return;
+  maaDose=Math.min(g,100); maaDoses[maaCuisson]=maaDose;
+  try{localStorage.setItem('ns_cuisson_doses',JSON.stringify(maaDoses));}catch(e){}
+  if(saisie){ // saisie libre : on ne redessine pas (le champ garde le focus), on met juste a jour les puces
+    document.querySelectorAll('#maa-dose .chip').forEach(function(b){ b.classList.toggle('active', b.textContent.indexOf('('+maaDose+' g)')>=0); });
+  } else renderMaaCuisson();
+  maaUpdate();
+}
 // Valeurs de l'aliment pour qty g + matiere grasse de cuisson eventuelle
 function maaValeurs(qty){
   var a=currentAliment, r=qty/100;
@@ -3522,7 +3538,7 @@ function maaValeurs(qty){
 function openAddAliment(){
   if(!currentAliment) return;
   // aliment qui se cuit forcement (ex. oeuf au plat) : on reprend la derniere matiere grasse utilisee
-  maaCuisson=(currentAliment.cuit&&CUISSONS[maaDernier])?maaDernier:'aucune'; renderMaaCuisson();
+  maaCuisson=(currentAliment.cuit&&CUISSONS[maaDernier])?maaDernier:'aucune'; maaDose=doseDe(maaCuisson); renderMaaCuisson();
   var qty=Math.round(currentQty)||100; // toujours en grammes, meme en mode portion
   document.getElementById('maa-title').textContent=currentAliment.n;
   document.getElementById('maa-qty').value=qty;var _n=new Date();document.getElementById('maa-heure').value=('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2);var _rs=document.getElementById('maa-repas');if(_rs)_rs.value=repasActuel();maaUpdate();showModal('modal-add-aliment');
