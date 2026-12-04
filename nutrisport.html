@@ -602,7 +602,10 @@ input#pas-input::placeholder{color:var(--text3);opacity:.4;}
 .ins-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
 .ins-title{font-family:'Banana',sans-serif;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--title);}
 .ins-info{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text2);font-weight:700;font-size:14px;cursor:pointer;}
-#ins-chart svg{display:block;width:100%;height:auto;}
+#ins-chart{position:relative;}
+#ins-chart svg{display:block;width:100%;height:auto;touch-action:pan-y;-webkit-user-select:none;user-select:none;cursor:crosshair;}
+.ins-tip{position:absolute;top:0;transform:translateX(-50%);pointer-events:none;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.25);}
+.ins-tip small{display:block;font-weight:500;font-size:10.5px;color:var(--text3);}
 .ins-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:11px;color:var(--text3);}
 .ins-legend span{display:inline-flex;align-items:center;gap:6px;}
 .ins-sw{display:inline-block;width:14px;height:8px;border-radius:2px;}
@@ -3564,7 +3567,8 @@ function entreeMinute(e){
 }
 function fmtHM(m){ m=Math.max(0,Math.min(24*60-1,Math.round(m))); return Math.floor(m/60)+'h'+('0'+(m%60)).slice(-2); }
 function reponseAliment(e){
-  var g=Math.max(0,(+e.gluc||0)-(+e.fib||0)), p=+e.prot||0, l=+e.lip||0, f=+e.fib||0;
+  var g=Math.max(0,+e.gluc||0), p=+e.prot||0, // glucides deja hors fibres (convention francaise)
+      l=+e.lip||0, f=+e.fib||0;
   var charge=g+0.35*p;                                  // ~ glucides + part insulinogene des proteines
   var pic=Math.min(95, 30+0.6*l+1.5*f+(g>60?10:0));     // minutes jusqu'au pic
   var aplat=1/(1+0.012*l+0.02*f);                       // lipides/fibres aplatissent
@@ -3650,8 +3654,54 @@ function renderInsuline(){
   // maintenant
   if(maintenant>=D){ var xn=X(maintenant); g+='<line x1="'+xn+'" y1="'+(padT-4)+'" x2="'+xn+'" y2="'+(H-padB)+'" stroke="var(--text)" stroke-width="1" stroke-dasharray="3 3"/><text x="'+Math.min(W-padR-2,Math.max(padL+18,xn))+'" y="'+(padT-2)+'" font-size="10" fill="var(--text2)" text-anchor="middle">maintenant</text>'; }
   if(!items.length) g+='<text x="'+(W/2)+'" y="'+(H/2)+'" font-size="12" fill="var(--text3)" text-anchor="middle">Note tes repas pour voir ta courbe</text>';
-  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Courbe d\'insuline estimée sur la journée">'+g+'</svg>';
+  // curseur (affiche au toucher / glisser)
+  g+='<g id="ins-cur" style="display:none"><line id="ins-cur-l" y1="'+padT+'" y2="'+(H-padB)+'" stroke="var(--text)" stroke-width="1"/><circle id="ins-cur-c" r="4" fill="var(--title)" stroke="var(--card)" stroke-width="2"/></g>';
+  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Courbe d\'insuline estimée sur la journée">'+g+'</svg><div class="ins-tip" id="ins-tip" style="display:none"></div>';
+  insCourbe={pts:pts,D:D,F:F,W:W,X:X,Y:Y,padL:padL,padR:padR,repas:repas,seances:seances,vmax:vmax,vide:!items.length};
+  brancherCurseurInsuline(box.querySelector('svg'));
   document.getElementById('ins-conseil').innerHTML=conseilFenetre(repas, seances, maintenant);
+}
+// ----- Curseur : appuyer / glisser sur la courbe pour lire l'heure -----
+var insCourbe=null;
+function brancherCurseurInsuline(svg){
+  if(!svg) return;
+  var actif=false;
+  function placer(ev){
+    var c=insCourbe; if(!c) return;
+    var r=svg.getBoundingClientRect(); if(!r.width) return;
+    var xv=(ev.clientX-r.left)/r.width*c.W;
+    var m=c.D+(xv-c.padL)/(c.W-c.padL-c.padR)*(c.F-c.D);
+    m=Math.max(c.D,Math.min(c.F,Math.round(m/5)*5));
+    var i=Math.round((m-c.D)/5), p=c.pts[Math.max(0,Math.min(c.pts.length-1,i))];
+    var x=c.X(m), y=c.Y(p?p.v:0);
+    var cur=document.getElementById('ins-cur'); cur.style.display='';
+    var l=document.getElementById('ins-cur-l'); l.setAttribute('x1',x); l.setAttribute('x2',x);
+    var ci=document.getElementById('ins-cur-c'); ci.setAttribute('cx',x); ci.setAttribute('cy',y); ci.style.display=c.vide?'none':'';
+    // ce qui se passe a cette heure-la
+    var etat='';
+    if(!c.vide){
+      var niv=p.v/c.vmax; etat=niv>0.55?'insuline haute':niv>0.25?'insuline mod\u00e9r\u00e9e':'insuline basse';
+      c.repas.forEach(function(rp){
+        if(m>=rp.debut&&m<=rp.digFin) etat='digestion \u00b7 '+etat;
+        else if(rp.fenetre&&m>=rp.fenetre[0]&&m<=rp.fenetre[1]) etat='fen\u00eatre sport \u00b7 '+etat;
+      });
+      c.seances.forEach(function(s){ if(m>=s.debut&&m<=s.fin) etat='s\u00e9ance'; });
+    }
+    var tip=document.getElementById('ins-tip');
+    tip.innerHTML=fmtHM(m)+(etat?'<small>'+etat+'</small>':'');
+    tip.style.display='block';
+    var px=x/c.W*r.width, half=tip.offsetWidth/2;
+    tip.style.left=Math.max(half,Math.min(r.width-half,px))+'px';
+    tip.style.top=Math.max(0,(y/150)*r.height-tip.offsetHeight-10)+'px';
+  }
+  var tempo=null;
+  function cacher(){ actif=false; clearTimeout(tempo); var cur=document.getElementById('ins-cur'), tip=document.getElementById('ins-tip'); if(cur) cur.style.display='none'; if(tip) tip.style.display='none'; }
+  svg.addEventListener('pointerdown',function(ev){ actif=true; clearTimeout(tempo); try{svg.setPointerCapture(ev.pointerId);}catch(e){} placer(ev); });
+  svg.addEventListener('pointermove',function(ev){ if(actif||ev.pointerType==='mouse') placer(ev); });
+  // au lacher, l'info reste affichee 2 s pour avoir le temps de la lire
+  svg.addEventListener('pointerup',function(){ actif=false; clearTimeout(tempo); tempo=setTimeout(cacher,2000); });
+  svg.addEventListener('pointercancel',cacher);
+  svg.addEventListener('pointerleave',function(ev){ if(ev.pointerType==='mouse') cacher(); });
 }
 function conseilFenetre(repas, seances, now){
   var aVenir=repas.filter(function(r){return r.debut>now;})[0];
