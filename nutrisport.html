@@ -2222,7 +2222,8 @@ var ALIMENTS=[
 {n:"Oeuf dur",kcal:155,prot:13,lip:11,gluc:1.1,fib:0,cat:"oeuf",feu:"vert"},
 {n:"Oeuf poché",kcal:155,prot:13,lip:11,gluc:1.1,fib:0,cat:"oeuf",feu:"vert"},
 {n:"Oeuf brouillé (sans beurre)",kcal:148,prot:10,lip:11,gluc:1,fib:0,cat:"oeuf",feu:"vert"},
-{n:"Oeuf au plat (huile d'olive)",kcal:196,prot:13,lip:16,gluc:0.6,fib:0,cat:"oeuf",feu:"vert"},
+{n:"Oeuf au plat",kcal:155,prot:13,lip:11,gluc:1.1,fib:0,cat:"oeuf",feu:"vert",cuit:true},
+{n:"Oeuf au plat (huile d'olive)",kcal:196,prot:13,lip:16,gluc:0.6,fib:0,cat:"oeuf",feu:"vert",cache:true},
 {n:"Quiche lorraine (part)",kcal:350,prot:12,lip:26,gluc:20,fib:0.5,cat:"oeuf",feu:"rouge"},
 {n:"Frittata (part)",kcal:180,prot:12,lip:13,gluc:4,fib:1,cat:"oeuf",feu:"vert"},
 {n:"Kéfir nature",kcal:60,prot:3.5,lip:3.5,gluc:4.5,fib:0,cat:"laitier",feu:"vert"},
@@ -2991,7 +2992,7 @@ function nutriSearch(q){
   if(q.length<2){sug.innerHTML='';res.innerHTML='';renderQuickAdds();return;}
   if(qk) qk.style.display='none';
   var q2=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var found=ALIMENTS.filter(function(a){return a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").indexOf(q2)>=0;})
+  var found=ALIMENTS.filter(function(a){return !a.cache&&a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").indexOf(q2)>=0;})
     .sort(function(a,b){
       var an=a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       var bn=b.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -3323,7 +3324,7 @@ function platSearch(q){
   var sug=document.getElementById('plat-suggestions');
   if(q.length<2){sug.innerHTML='';return;}
   var q2=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var found=ALIMENTS.filter(function(a){return a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").indexOf(q2)>=0;}).slice(0,5);
+  var found=ALIMENTS.filter(function(a){return !a.cache&&a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").indexOf(q2)>=0;}).slice(0,5);
   if(!found.length){sug.innerHTML='<div style="font-size:13px;color:var(--text3);padding:6px 0;">Aucun résultat.</div>';return;}
   sug.innerHTML=found.map(function(a){
     var dot=a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
@@ -3480,6 +3481,7 @@ var CUISSONS={
 var DOSES_CUISSON=[{g:5,label:'1 c. \u00e0 caf\u00e9 (5 g)'},{g:10,label:'1 c. \u00e0 soupe (10 g)'}];
 var maaCuisson='aucune';
 var maaDose=safeLoad('ns_cuisson_dose',5);
+var maaDernier=safeLoad('ns_cuisson_type','olive'); // derniere matiere grasse choisie
 function estMGCuisson(nom){ return Object.keys(CUISSONS).some(function(k){return CUISSONS[k].aliment===nom;}); }
 function cuissonAliment(type){ var c=CUISSONS[type]; return c&&c.aliment?ALIMENTS.find(function(a){return a.n===c.aliment;}):null; }
 function renderMaaCuisson(){
@@ -3492,7 +3494,7 @@ function renderMaaCuisson(){
     return '<button type="button" class="chip'+(maaDose===d.g?' active':'')+'" onclick="setMaaDose('+d.g+')">'+d.label+'</button>';
   }).join('');
 }
-function setMaaCuisson(k){ maaCuisson=k; renderMaaCuisson(); maaUpdate(); }
+function setMaaCuisson(k){ maaCuisson=k; if(k!=='aucune'){ maaDernier=k; try{localStorage.setItem('ns_cuisson_type',JSON.stringify(k));}catch(e){} } renderMaaCuisson(); maaUpdate(); }
 function setMaaDose(g){ maaDose=g; try{localStorage.setItem('ns_cuisson_dose',JSON.stringify(g));}catch(e){} renderMaaCuisson(); maaUpdate(); }
 // Valeurs de l'aliment pour qty g + matiere grasse de cuisson eventuelle
 function maaValeurs(qty){
@@ -3505,7 +3507,8 @@ function maaValeurs(qty){
 
 function openAddAliment(){
   if(!currentAliment) return;
-  maaCuisson='aucune'; renderMaaCuisson();
+  // aliment qui se cuit forcement (ex. oeuf au plat) : on reprend la derniere matiere grasse utilisee
+  maaCuisson=(currentAliment.cuit&&CUISSONS[maaDernier])?maaDernier:'aucune'; renderMaaCuisson();
   var qty=Math.round(currentQty)||100; // toujours en grammes, meme en mode portion
   document.getElementById('maa-title').textContent=currentAliment.n;
   document.getElementById('maa-qty').value=qty;var _n=new Date();document.getElementById('maa-heure').value=('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2);var _rs=document.getElementById('maa-repas');if(_rs)_rs.value=repasActuel();maaUpdate();showModal('modal-add-aliment');
