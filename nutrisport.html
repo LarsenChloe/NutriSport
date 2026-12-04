@@ -432,6 +432,8 @@ input#pas-input::placeholder{color:var(--text3);opacity:.4;}
 .qa-name{font-size:12.5px;font-weight:700;color:var(--text);line-height:1.25;margin:7px 0 3px;height:31px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
 .qa-kcal{font-size:11px;color:var(--text3);font-variant-numeric:tabular-nums;}
 .modal-title{font-family:'Banana Yellow',ui-rounded,-apple-system,sans-serif;font-size:21px;font-weight:400;color:var(--title);margin-bottom:16px;}
+.cuis-row{display:flex;gap:6px;flex-wrap:wrap;}
+.cuis-row .chip{height:34px;padding:0 12px;font-size:12.5px;border-radius:11px;}
 #maa-title{font-family:'Euclid Flex',-apple-system,sans-serif;font-size:18px;font-weight:800;}
 .modal::before{content:'';display:block;width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin:0 auto 14px;}
 .modal-close{float:right;background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);margin-top:-2px;}
@@ -779,6 +781,7 @@ input,select,textarea{caret-color:var(--title);}
         <input type="text" id="plat-search" placeholder="Ajouter un ingr&#233;dient&#8230;" oninput="platSearch(this.value)" style="padding-left:42px;" />
       </div>
       <div id="plat-suggestions" style="margin-top:6px;"></div>
+      <div style="margin-top:10px;"><div style="font-size:12px;color:var(--text3);margin-bottom:6px;">Mati&#232;re grasse de cuisson</div><div class="cuis-row" id="plat-cuisson"></div></div>
     </div>
     <div id="plat-ingredients-wrap" style="display:none;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
@@ -1254,8 +1257,9 @@ input,select,textarea{caret-color:var(--title);}
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div><label>Quantit&#233; (g)</label><input type="number" id="maa-qty" value="100" min="1" max="2000" oninput="maaUpdate()" /></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"><div><label>Heure</label><input type="time" id="maa-heure" step="300"/></div><div><label>Repas</label><select id="maa-repas"><option>Petit-d&#233;jeuner</option><option>D&#233;jeuner</option><option>Collation</option><option>D&#238;ner</option></select></div></div>
+      <div><label>Cuisson</label><div class="cuis-row" id="maa-cuisson"></div><div class="cuis-row" id="maa-dose" style="margin-top:6px;"></div></div>
       <div id="maa-preview" style="background:var(--bg);border-radius:10px;padding:10px 12px;">
-        <div style="font-size:12px;color:var(--text3);">Pour <span id="maa-q-label">100</span>g :</div>
+        <div style="font-size:12px;color:var(--text3);">Pour <span id="maa-q-label">100</span>g<span id="maa-cuis-label"></span> :</div>
         <div style="font-size:14px;font-weight:600;color:var(--text);margin-top:4px;" id="maa-vals"></div>
       </div>
     </div>
@@ -2011,6 +2015,7 @@ var ALIMENTS=[
 {n:"Roquefort",kcal:369,prot:22,lip:31,gluc:2,fib:0,cat:"laitier",feu:"rouge"},
 {n:"Beurre",kcal:717,prot:0.9,lip:81,gluc:0.1,fib:0,cat:"laitier",feu:"rouge"},
 {n:"Margarine",kcal:718,prot:0.2,lip:80,gluc:0.7,fib:0,cat:"laitier",feu:"rouge"},
+{n:"Beurre v\u00e9g\u00e9tal",kcal:720,prot:0.2,lip:80,gluc:0.5,fib:0,cat:"gras",feu:"orange"},
 {n:"Riz complet (cuit)",kcal:110,prot:2.6,lip:0.9,gluc:23,fib:1.8,cat:"feculent",feu:"vert"},
 {n:"Riz blanc (cuit)",kcal:130,prot:2.7,lip:0.3,gluc:28,fib:0.4,cat:"feculent",feu:"orange"},
 {n:"Riz basmati (cuit)",kcal:121,prot:2.5,lip:0.4,gluc:26,fib:0.4,cat:"feculent",feu:"orange"},
@@ -3310,7 +3315,7 @@ function togglePlat(){
   var el=document.getElementById('nutri-mode-plat');
   var open=el.style.display!=='block';
   el.style.display=open?'block':'none';
-  if(open){renderRecettes();el.scrollTop=0;}
+  if(open){renderRecettes();renderPlatCuisson();el.scrollTop=0;}
 }
 
 // ===================== PLAT =====================
@@ -3351,6 +3356,19 @@ function platUpdateQty(idx,v){
   if(el) el.textContent=Math.round(platIngredients[idx].aliment.kcal*platIngredients[idx].qty/100)+' kcal';
   renderPlatBilan();
 }
+function renderPlatCuisson(){
+  var box=document.getElementById('plat-cuisson'); if(!box) return;
+  box.innerHTML=['olive','vegetal'].map(function(k){
+    return '<button type="button" class="chip" onclick="platAddCuisson(\''+k+'\')">+ '+CUISSONS[k].label+'</button>';
+  }).join('');
+}
+// Ajoute la matiere grasse de cuisson au plat (dose par defaut, ajustable ensuite)
+function platAddCuisson(k){
+  var a=cuissonAliment(k); if(!a) return;
+  var ex=platIngredients.find(function(i){return i.aliment.n===a.n;});
+  if(ex) ex.qty+=maaDose; else platIngredients.push({aliment:a,qty:maaDose});
+  renderPlatIngredients();
+}
 function platRemove(idx){platIngredients.splice(idx,1);renderPlatIngredients();}
 function clearPlat(){platIngredients=[];document.getElementById('plat-nom').value='';document.getElementById('plat-search').value='';document.getElementById('plat-suggestions').innerHTML='';renderPlatIngredients();}
 function platCalcTotaux(){
@@ -3362,8 +3380,9 @@ function platCalcTotaux(){
 function platGetFeu(){
   if(!platIngredients.length) return 'vert';
   var kcalRouge=platIngredients.filter(function(i){return i.aliment.feu==='rouge';}).reduce(function(s,i){return s+i.aliment.kcal*i.qty/100;},0);
-  var oranges=platIngredients.filter(function(i){return i.aliment.feu==='orange';}).length;
-  var total=platIngredients.length;
+  var hors=platIngredients.filter(function(i){return !estMGCuisson(i.aliment.n);}); // la matiere grasse de cuisson ne compte pas dans le feu
+  var oranges=hors.filter(function(i){return i.aliment.feu==='orange';}).length;
+  var total=hors.length||1;
   var totKcal=platCalcTotaux().kcal;
   if(totKcal>0&&kcalRouge/totKcal>0.35) return 'rouge';
   if(oranges/total>0.5) return 'orange';
@@ -3451,8 +3470,42 @@ function loadRecette(i){
 function deleteRecette(i){recettes.splice(i,1);localStorage.setItem('ns_recettes',JSON.stringify(recettes));renderRecettes();}
 
 // ===================== ADD ALIMENT MODAL =====================
+// ===================== MODE DE CUISSON =====================
+// Matiere grasse ajoutee a la cuisson (pas de beurre classique).
+var CUISSONS={
+  aucune:{label:'Aucune'},
+  olive:{label:'Huile d\u2019olive',court:'huile d\u2019olive',aliment:"Huile d'olive"},
+  vegetal:{label:'Beurre v\u00e9g\u00e9tal',court:'beurre v\u00e9g\u00e9tal',aliment:'Beurre v\u00e9g\u00e9tal'}
+};
+var DOSES_CUISSON=[{g:5,label:'1 c. \u00e0 caf\u00e9 (5 g)'},{g:10,label:'1 c. \u00e0 soupe (10 g)'}];
+var maaCuisson='aucune';
+var maaDose=safeLoad('ns_cuisson_dose',5);
+function estMGCuisson(nom){ return Object.keys(CUISSONS).some(function(k){return CUISSONS[k].aliment===nom;}); }
+function cuissonAliment(type){ var c=CUISSONS[type]; return c&&c.aliment?ALIMENTS.find(function(a){return a.n===c.aliment;}):null; }
+function renderMaaCuisson(){
+  var box=document.getElementById('maa-cuisson'), dz=document.getElementById('maa-dose'); if(!box) return;
+  box.innerHTML=Object.keys(CUISSONS).map(function(k){
+    return '<button type="button" class="chip'+(maaCuisson===k?' active':'')+'" onclick="setMaaCuisson(\''+k+'\')">'+CUISSONS[k].label+'</button>';
+  }).join('');
+  dz.style.display=maaCuisson==='aucune'?'none':'flex';
+  dz.innerHTML=DOSES_CUISSON.map(function(d){
+    return '<button type="button" class="chip'+(maaDose===d.g?' active':'')+'" onclick="setMaaDose('+d.g+')">'+d.label+'</button>';
+  }).join('');
+}
+function setMaaCuisson(k){ maaCuisson=k; renderMaaCuisson(); maaUpdate(); }
+function setMaaDose(g){ maaDose=g; try{localStorage.setItem('ns_cuisson_dose',JSON.stringify(g));}catch(e){} renderMaaCuisson(); maaUpdate(); }
+// Valeurs de l'aliment pour qty g + matiere grasse de cuisson eventuelle
+function maaValeurs(qty){
+  var a=currentAliment, r=qty/100;
+  var v={kcal:a.kcal*r,prot:a.prot*r,lip:a.lip*r,gluc:a.gluc*r,fib:(a.fib||0)*r};
+  var f=cuissonAliment(maaCuisson);
+  if(f){ var rf=maaDose/100; v.kcal+=f.kcal*rf; v.prot+=f.prot*rf; v.lip+=f.lip*rf; v.gluc+=f.gluc*rf; }
+  return {kcal:Math.round(v.kcal),prot:Math.round(v.prot*10)/10,lip:Math.round(v.lip*10)/10,gluc:Math.round(v.gluc*10)/10,fib:Math.round(v.fib*10)/10};
+}
+
 function openAddAliment(){
   if(!currentAliment) return;
+  maaCuisson='aucune'; renderMaaCuisson();
   var qty=Math.round(currentQty)||100; // toujours en grammes, meme en mode portion
   document.getElementById('maa-title').textContent=currentAliment.n;
   document.getElementById('maa-qty').value=qty;var _n=new Date();document.getElementById('maa-heure').value=('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2);var _rs=document.getElementById('maa-repas');if(_rs)_rs.value=repasActuel();maaUpdate();showModal('modal-add-aliment');
@@ -3461,14 +3514,18 @@ function maaUpdate(){
   if(!currentAliment) return;
   var qty=+document.getElementById('maa-qty').value||100;var r=qty/100;
   document.getElementById('maa-q-label').textContent=qty;
-  document.getElementById('maa-vals').textContent=Math.round(currentAliment.kcal*r)+' kcal · '+Math.round(currentAliment.prot*r*10)/10+'g prot · '+Math.round(currentAliment.lip*r*10)/10+'g lip · '+Math.round(currentAliment.gluc*r*10)/10+'g gluc';
+  var cl=document.getElementById('maa-cuis-label'); if(cl) cl.textContent=maaCuisson==='aucune'?'':' + '+maaDose+' g de '+CUISSONS[maaCuisson].court;
+  var v=maaValeurs(qty);
+  document.getElementById('maa-vals').textContent=v.kcal+' kcal · '+v.prot+'g prot · '+v.lip+'g lip · '+v.gluc+'g gluc';
 }
 function confirmAddAliment(){
   if(!currentAliment) return;
   var qty=+document.getElementById('maa-qty').value||100;var repas=document.getElementById('maa-repas').value;
   var today=todayKey();if(!journal[today]) journal[today]=[];
-  var r=qty/100;
-  journal[today].push({t:heureVersTs(document.getElementById('maa-heure').value),nom:currentAliment.n,qty:qty,repas:repas,feu:currentAliment.feu,kcal:Math.round(currentAliment.kcal*r),prot:Math.round(currentAliment.prot*r*10)/10,lip:Math.round(currentAliment.lip*r*10)/10,gluc:Math.round(currentAliment.gluc*r*10)/10,fib:Math.round((currentAliment.fib||0)*r*10)/10});
+  var v=maaValeurs(qty), cuit=maaCuisson!=='aucune';
+  var entree={t:heureVersTs(document.getElementById('maa-heure').value),nom:currentAliment.n+(cuit?' \u00b7 '+CUISSONS[maaCuisson].court+' '+maaDose+' g':''),qty:qty,repas:repas,feu:currentAliment.feu,kcal:v.kcal,prot:v.prot,lip:v.lip,gluc:v.gluc,fib:v.fib};
+  if(cuit) entree.cuisson={type:maaCuisson,g:maaDose};
+  journal[today].push(entree);
   localStorage.setItem('ns_journal',JSON.stringify(journal));
   hideModal('modal-add-aliment');toast(currentAliment.n+' ajouté au journal ✅');renderJournal();
 }
