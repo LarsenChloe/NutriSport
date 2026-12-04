@@ -434,6 +434,8 @@ input#pas-input::placeholder{color:var(--text3);opacity:.4;}
 .modal-title{font-family:'Banana Yellow',ui-rounded,-apple-system,sans-serif;font-size:21px;font-weight:400;color:var(--title);margin-bottom:16px;}
 .cuis-row{display:flex;gap:6px;flex-wrap:wrap;}
 .cuis-row .chip{height:34px;padding:0 12px;font-size:12.5px;border-radius:11px;}
+.search-clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;border-radius:50%;background:none;color:var(--text3);font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+.ac-close{margin-left:auto;flex-shrink:0;width:34px;height:34px;border:none;border-radius:50%;background:var(--bg);color:var(--text3);font-size:15px;cursor:pointer;}
 #maa-title{font-family:'Euclid Flex',-apple-system,sans-serif;font-size:18px;font-weight:800;}
 .modal::before{content:'';display:block;width:38px;height:4px;border-radius:2px;background:rgba(255,255,255,.16);margin:0 auto 14px;}
 .modal-close{float:right;background:none;border:none;font-size:22px;cursor:pointer;color:var(--text3);margin-top:-2px;}
@@ -742,7 +744,8 @@ input,select,textarea{caret-color:var(--title);}
     <div style="display:flex;gap:8px;margin-bottom:14px;">
       <div style="position:relative;flex:1;">
         <span class="search-icon">&#128269;</span>
-        <input type="text" id="nutri-search" placeholder="Ex: riz complet, avocat, &#339;uf&#8230;" oninput="nutriSearch(this.value)" style="padding-left:42px;" />
+        <input type="text" id="nutri-search" placeholder="Ex: riz complet, avocat, &#339;uf&#8230;" oninput="nutriSearch(this.value)" style="padding-left:42px;padding-right:40px;" />
+        <button type="button" id="nutri-clear" class="search-clear" onclick="fermerAliment()" aria-label="Effacer" style="display:none;">&#10005;</button>
       </div>
       <button class="scan-btn" onclick="openScanPage()" aria-label="Scanner un produit"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5v14M8 5v14M11.5 5v9M15 5v14M18 5v9M20.5 5v14"/></svg></button>
     </div>
@@ -2985,7 +2988,14 @@ function showPage(p){
 }
 
 // ===================== NUTRITION SEARCH =====================
+// Ferme la fiche de l'aliment et revient a la recherche (sans rien ajouter)
+function fermerAliment(){
+  currentAliment=null;
+  var inp=document.getElementById('nutri-search'); inp.value='';
+  nutriSearch('');
+}
 function nutriSearch(q){
+  var clr=document.getElementById('nutri-clear'); if(clr) clr.style.display=q?'flex':'none';
   var sug=document.getElementById('nutri-suggestions');
   var res=document.getElementById('nutri-result');
   var qk=document.getElementById('nutri-quick');
@@ -3038,6 +3048,8 @@ function selectAliment(nom){
   currentAliment=a;
   document.getElementById('nutri-suggestions').innerHTML='';
   document.getElementById('nutri-search').value=a.n;
+  var clr=document.getElementById('nutri-clear'); if(clr) clr.style.display='flex';
+  var qk=document.getElementById('nutri-quick'); if(qk) qk.style.display='none';
   renderAlimentCard(a,qtyUnit==='p'?getPortion(a).g:100);
 }
 // ===================== PORTIONS MOYENNES =====================
@@ -3178,7 +3190,8 @@ function renderAlimentCard(a, qty) {
     +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'
     +'<span id="ac-feu-ic" style="width:34px;height:34px;border-radius:50%;background:'+feuColor+';display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;">'+feuIcon+'</span>'
     +'<div><div style="font-size:16px;font-weight:700;color:var(--text);">'+esc(a.n)+'</div>'
-    +'<div id="ac-feu-sub" style="font-size:12px;color:var(--text3);">'+feuLabel+' · pour '+qty+'g</div></div></div>'
+    +'<div id="ac-feu-sub" style="font-size:12px;color:var(--text3);">'+feuLabel+' · pour '+qty+'g</div></div>'
+    +'<button type="button" class="ac-close" onclick="fermerAliment()" aria-label="Fermer">&#10005;</button></div>'
     // Quantité (g ou portion) avec steppers
     +'<div style="display:flex;align-items:center;gap:7px;margin-bottom:'+(isP?'5':'12')+'px;">'
     +'<div class="unit-seg">'
@@ -3287,6 +3300,7 @@ function getConseil(a, feuDyn, qty, kcalP, protP, but) {
   if (feuDyn === 'orange') {
     if (pctKcal > 30) msgs.push('portion calorique ('+pctKcal+'% de ton objectif)');
     if (a.feu === 'orange' && qty > 150) msgs.push('aliment à consommer avec modération');
+    if (!msgs.length) msgs.push('aliment \u00e0 consommer avec mod\u00e9ration');
     return '⚠️ Attention — '+msgs.join(', ')+'. Peut convenir si le reste de la journée est équilibré.';
   }
 
