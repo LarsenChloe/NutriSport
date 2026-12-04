@@ -1,7 +1,7 @@
 // Service worker NutriSport : l'app fonctionne hors ligne.
 // HTML : reseau d'abord (pour recevoir les mises a jour), cache en secours.
 // Autres fichiers : cache d'abord.
-const CACHE = 'nutrisport-v18';
+const CACHE = 'nutrisport-v19';
 const ASSETS = ['./', './nutrisport.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];
 
@@ -18,7 +18,8 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   const isPage = req.mode === 'navigate' || req.destination === 'document';
   if (isPage) {
-    e.respondWith(fetch(req).then(res => {
+    // no-cache : on revalide aupres du serveur au lieu de servir la copie HTTP (10 min sur GitHub Pages)
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(res => {
       const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res;
     }).catch(() => caches.match(req).then(r => r || caches.match('./nutrisport.html'))));
   } else {
