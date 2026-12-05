@@ -1,7 +1,7 @@
 // Service worker NutriSport : l'app fonctionne hors ligne.
 // HTML : reseau d'abord (pour recevoir les mises a jour), cache en secours.
 // Autres fichiers : cache d'abord.
-const CACHE = 'nutrisport-v24';
+const CACHE = 'nutrisport-v25';
 const ASSETS = ['./', './nutrisport.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];
 
