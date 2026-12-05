@@ -3542,7 +3542,7 @@ function openAddAliment(){
   // aliment qui se cuit forcement (ex. oeuf au plat) : on reprend la derniere matiere grasse utilisee
   maaCuisson=(currentAliment.cuit&&CUISSONS[maaDernier])?maaDernier:'aucune'; renderMaaCuisson();
   var qty=Math.round(currentQty)||100; // toujours en grammes, meme en mode portion
-  document.getElementById('maa-title').textContent=currentAliment.n;
+  document.getElementById('maa-title').innerHTML=esc(currentAliment.n)+' <button class="modal-close" onclick="hideModal(\'modal-add-aliment\')">\u2715</button>';
   document.getElementById('maa-qty').value=qty;var _n=new Date();document.getElementById('maa-heure').value=('0'+_n.getHours()).slice(-2)+':'+('0'+_n.getMinutes()).slice(-2);var _rs=document.getElementById('maa-repas');if(_rs)_rs.value=repasActuel();maaUpdate();showModal('modal-add-aliment');
 }
 function maaUpdate(){
@@ -4442,6 +4442,28 @@ function hideModal(id){
   document.getElementById(id).classList.add('hidden');
   if(!document.querySelector('.modal-overlay:not(.hidden)')) document.body.classList.remove('modal-open');
 }
+// Fermer une feuille : toucher le fond assombri, ou glisser la feuille vers le bas
+(function(){
+  document.addEventListener('click',function(e){
+    var o=e.target; if(o.classList&&o.classList.contains('modal-overlay')&&!o.classList.contains('hidden')) hideModal(o.id);
+  });
+  var m=null,y0=0,dy=0;
+  document.addEventListener('touchstart',function(e){
+    var t=e.target.closest&&e.target.closest('.modal'); m=null;
+    if(!t||t.scrollTop>0||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    m=t; y0=e.touches[0].clientY; dy=0; m.style.transition='none';
+  },{passive:true});
+  document.addEventListener('touchmove',function(e){
+    if(!m) return; dy=e.touches[0].clientY-y0;
+    if(dy>0) m.style.transform='translateY('+dy+'px)'; else { m.style.transform=''; if(dy<-10) m=null; }
+  },{passive:true});
+  document.addEventListener('touchend',function(){
+    if(!m) return; var t=m; m=null; t.style.transition='transform .2s ease';
+    if(dy>90){ var o=t.closest('.modal-overlay'); t.style.transform='translateY(100%)';
+      setTimeout(function(){ if(o) hideModal(o.id); t.style.transform=''; t.style.transition=''; },180);
+    } else { t.style.transform=''; }
+  });
+})();
 function lireProfilForm(){
   function v(id){ var el=document.getElementById(id); return el?el.value:''; }
   return {
