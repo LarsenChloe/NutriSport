@@ -6265,6 +6265,16 @@ function deleteCustomAliment(i) {
 // Mode hors ligne (uniquement quand l'app est servie en http/https, ex. GitHub Pages)
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   window.addEventListener('load',function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  // L'app s'ouvre depuis le cache ; si une nouvelle version vient d'etre telechargee, on propose de recharger.
+  navigator.serviceWorker.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='ns-update'||document.getElementById('ns-update')) return;
+    var b=document.createElement('button');
+    b.id='ns-update'; b.type='button';
+    b.textContent='Nouvelle version disponible · Recharger';
+    b.style.cssText='position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:500;background:#F0F1FA;color:#14166A;font:600 13px -apple-system,system-ui,sans-serif;border:0;border-radius:20px;padding:10px 18px;box-shadow:0 6px 24px rgba(0,0,0,.4);cursor:pointer;max-width:calc(100vw - 32px);';
+    b.onclick=function(){location.reload();};
+    document.body.appendChild(b);
+  });
 }
 </script>
 </body>
