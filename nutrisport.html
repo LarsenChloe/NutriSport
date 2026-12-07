@@ -758,7 +758,7 @@ input,select,textarea{caret-color:var(--title);}
     </div>
     <div id="nutri-suggestions" style="margin-bottom:10px;"></div>
     <div id="nutri-result"></div>
-    <button onclick="showModal('modal-custom-aliment')" style="width:100%;margin-top:10px;height:40px;border-radius:12px;border:1.5px dashed var(--y-mid);background:transparent;color:var(--title);font-size:13px;font-family:inherit;font-weight:600;cursor:pointer;">&#43; Cr&#233;er un aliment personnalis&#233;</button>
+    <button onclick="openCustomAlimentCreate()" style="width:100%;margin-top:10px;height:40px;border-radius:12px;border:1.5px dashed var(--y-mid);background:transparent;color:var(--title);font-size:13px;font-family:inherit;font-weight:600;cursor:pointer;">&#43; Cr&#233;er un aliment personnalis&#233;</button>
     <div id="custom-aliments-wrap" style="margin-top:14px;display:none;">
       <div class="section-hd">Mes aliments</div>
       <div id="custom-aliments-list"></div>
@@ -1277,7 +1277,7 @@ input,select,textarea{caret-color:var(--title);}
 <!-- MODAL CUSTOM ALIMENT -->
 <div class="modal-overlay hidden" id="modal-custom-aliment">
   <div class="modal">
-    <div class="modal-title">&#43; Creer un aliment <button class="modal-close" onclick="hideModal('modal-custom-aliment')">&#10005;</button></div>
+    <div class="modal-title"><span id="ca-title">&#43; Cr&#233;er un aliment</span> <button class="modal-close" onclick="hideModal('modal-custom-aliment')">&#10005;</button></div>
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div>
         <label>Nom de l'aliment</label>
@@ -1322,7 +1322,7 @@ input,select,textarea{caret-color:var(--title);}
       </div>
     </div>
     <div style="height:12px;"></div>
-    <button class="btn btn-primary" onclick="saveCustomAliment()">&#10003; Enregistrer l'aliment</button>
+    <button class="btn btn-primary" id="ca-save-btn" onclick="saveCustomAliment()">&#10003; Enregistrer l'aliment</button>
   </div>
 </div>
 
@@ -6205,6 +6205,55 @@ function caPreview() {
   document.getElementById('ca-preview-feu').innerHTML = '<span style="color:'+feuColor+';">'+feuLabel+' — attribué automatiquement</span>';
 }
 
+// Index de l'aliment en cours de modification (-1 = creation)
+var caEditIndex = -1;
+var CA_FIELDS = ['ca-nom','ca-kcal','ca-prot','ca-lip','ca-gluc','ca-fib','ca-portg','ca-portlbl'];
+
+// Categories propres a certains aliments (plats, produits scannes) absentes du menu
+function caSetCat(cat) {
+  var sel = document.getElementById('ca-cat');
+  Array.prototype.slice.call(sel.querySelectorAll('option[data-extra]')).forEach(function(o){ o.remove(); });
+  if (cat && !sel.querySelector('option[value="'+cat+'"]')) {
+    var o = document.createElement('option');
+    o.value = cat; o.setAttribute('data-extra','1');
+    o.textContent = cat==='plat' ? 'Plat / Recette' : cat==='scan' ? 'Produit scanné' : cat;
+    sel.appendChild(o);
+  }
+  sel.value = cat || 'laitier';
+}
+
+function caResetForm() {
+  CA_FIELDS.forEach(function(id){ document.getElementById(id).value=''; });
+  document.getElementById('ca-preview').style.display='none';
+  caSetCat('laitier');
+}
+
+function openCustomAlimentCreate() {
+  caEditIndex = -1;
+  caResetForm();
+  document.getElementById('ca-title').textContent = '+ Créer un aliment';
+  document.getElementById('ca-save-btn').textContent = '✓ Enregistrer l’aliment';
+  showModal('modal-custom-aliment');
+}
+
+function editCustomAliment(i) {
+  var a = customAliments[i]; if (!a) return;
+  caEditIndex = i;
+  document.getElementById('ca-nom').value  = a.n;
+  document.getElementById('ca-kcal').value = a.kcal!=null ? a.kcal : '';
+  document.getElementById('ca-prot').value = a.prot!=null ? a.prot : '';
+  document.getElementById('ca-lip').value  = a.lip!=null ? a.lip : '';
+  document.getElementById('ca-gluc').value = a.gluc!=null ? a.gluc : '';
+  document.getElementById('ca-fib').value  = a.fib ? a.fib : '';
+  document.getElementById('ca-portg').value = a.portG || '';
+  document.getElementById('ca-portlbl').value = a.portG ? (a.portLabel||'') : '';
+  caSetCat(a.cat);
+  document.getElementById('ca-title').textContent = '✎ Modifier l’aliment';
+  document.getElementById('ca-save-btn').textContent = '✓ Enregistrer les modifications';
+  caPreview();
+  showModal('modal-custom-aliment');
+}
+
 function saveCustomAliment() {
   var nom  = document.getElementById('ca-nom').value.trim();
   var kcal = +document.getElementById('ca-kcal').value||0;
@@ -6217,19 +6266,53 @@ function saveCustomAliment() {
   var portLabel = (document.getElementById('ca-portlbl').value||'').trim();
   if (!nom) { toast('Entre un nom pour cet aliment'); return; }
   if (!kcal && !prot) { toast('Entre au moins les calories ou les protéines'); return; }
-  if (ALIMENTS.find(function(a){return a.n===nom;})) { toast('Cet aliment existe déjà !'); return; }
+  var editing = caEditIndex>=0 ? customAliments[caEditIndex] : null;
+  if (ALIMENTS.find(function(a){return a.n===nom && a!==editing;})) { toast('Un aliment porte déjà ce nom !'); return; }
   var feu = caCalcFeu(kcal,prot,lip,gluc);
+
+  if (editing) {
+    var ancien = editing.n;
+    // Meme objet que dans ALIMENTS : on le modifie sur place
+    var inBase = ALIMENTS.find(function(a){return a.custom && a.n===ancien;});
+    [editing, inBase].forEach(function(a){
+      if (!a) return;
+      a.n=nom; a.kcal=kcal; a.prot=prot; a.lip=lip; a.gluc=gluc; a.fib=fib; a.cat=cat; a.feu=feu;
+      if (portG>0){ a.portG=portG; a.portLabel=portLabel||'1 portion'; }
+      else { delete a.portG; delete a.portLabel; }
+    });
+    if (!inBase) ALIMENTS.push(editing);
+    // Renommage : les recettes enregistrees suivent le nouveau nom
+    if (ancien!==nom) {
+      var maj=false;
+      recettes.forEach(function(r){ (r.ingredients||[]).forEach(function(ing){ if(ing.nom===ancien){ ing.nom=nom; maj=true; } }); });
+      if (maj) { localStorage.setItem('ns_recettes', JSON.stringify(recettes)); if (typeof renderRecettes==='function') renderRecettes(); }
+    }
+    localStorage.setItem('ns_custom_aliments', JSON.stringify(customAliments));
+    caEditIndex = -1;
+    caResetForm();
+    hideModal('modal-custom-aliment');
+    renderCustomAliments();
+    if (currentAliment===editing) { var q=document.getElementById('nutri-search'); if(q) q.value=nom; selectAliment(nom); }
+    toast(nom+' modifié ✅');
+    return;
+  }
+
   var aliment = {n:nom, kcal:kcal, prot:prot, lip:lip, gluc:gluc, fib:fib, cat:cat, feu:feu, custom:true};
   if(portG>0){ aliment.portG=portG; aliment.portLabel=portLabel||'1 portion'; }
   customAliments.push(aliment);
   ALIMENTS.push(aliment);
   localStorage.setItem('ns_custom_aliments', JSON.stringify(customAliments));
-  // Reset form
-  ['ca-nom','ca-kcal','ca-prot','ca-lip','ca-gluc','ca-fib','ca-portg','ca-portlbl'].forEach(function(id){document.getElementById(id).value='';});
-  document.getElementById('ca-preview').style.display='none';
+  caResetForm();
   hideModal('modal-custom-aliment');
   renderCustomAliments();
   toast(nom+' ajouté à ta base ✅');
+}
+
+// Ouvre la fiche d'un aliment perso (bouton "Utiliser")
+function useCustomAliment(i) {
+  var a = customAliments[i]; if (!a) return;
+  var q = document.getElementById('nutri-search'); if (q) q.value = a.n;
+  selectAliment(a.n);
 }
 
 function renderCustomAliments() {
@@ -6246,7 +6329,8 @@ function renderCustomAliments() {
       +'<div style="font-size:11px;color:var(--text3);">'+a.kcal+' kcal · '+a.prot+'g prot · '+a.lip+'g lip · '+a.gluc+'g gluc</div>'
       +'</div>'
       +'<button onclick="useCustomAliment('+i+')" style="background:var(--green-light);border:1px solid var(--green-mid);border-radius:8px;padding:4px 10px;font-size:11px;color:var(--green);cursor:pointer;font-weight:600;">Utiliser</button>'
-      +'<button onclick="deleteCustomAliment('+i+')" style="background:none;border:none;font-size:16px;color:var(--text3);cursor:pointer;">&#215;</button>'
+      +'<button onclick="editCustomAliment('+i+')" aria-label="Modifier" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px;color:var(--text2);cursor:pointer;">&#9998;</button>'
+      +'<button onclick="deleteCustomAliment('+i+')" aria-label="Supprimer" style="background:none;border:none;font-size:16px;color:var(--text3);cursor:pointer;">&#215;</button>'
       +'</div>';
   }).join('');
 }
@@ -6259,6 +6343,9 @@ function deleteCustomAliment(i) {
   renderCustomAliments();
   toast('Aliment supprimé');
 }
+
+// Affiche "Mes aliments" des l'ouverture de l'app
+renderCustomAliments();
 
 </script>
 <script>
