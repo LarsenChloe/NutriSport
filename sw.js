@@ -3,7 +3,7 @@
 //        une nouvelle version ; si oui, elle est mise en cache et la page propose de recharger.
 //        (Avant : reseau d'abord -> chaque ouverture attendait le telechargement de la page.)
 // Autres fichiers : cache d'abord.
-const CACHE = 'nutrisport-v31';
+const CACHE = 'nutrisport-v32';
 const PAGE = './nutrisport.html';
 const ASSETS = ['./', PAGE, './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];
