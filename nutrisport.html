@@ -627,7 +627,8 @@ body{min-height:100vh;min-height:100dvh;overscroll-behavior-y:none;font-feature-
 #onboarding{padding:calc(28px + env(safe-area-inset-top,0px)) calc(24px + env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) calc(24px + env(safe-area-inset-left,0px));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
 .subpage,.modal{overscroll-behavior:contain;}
 .modal{max-height:85vh;max-height:calc(100dvh - env(safe-area-inset-top,0px) - 28px);padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px));border-top:.5px solid rgba(255,255,255,.12);box-shadow:0 -12px 40px rgba(0,0,0,.35);}
-.modal-overlay{background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);}
+/* Pas de backdrop-filter sur le fond des feuilles : sur iOS il decale l'affichage du curseur des champs */
+.modal-overlay{background:rgba(0,0,0,.55);}
 body.modal-open{overflow:hidden;}
 /* Interactions tactiles : pas de double-tap zoom, pas de selection parasite */
 button,.btn,.chip,.tile,.seg-btn,.bnav-btn,.qa-card,.routine-card,[onclick]{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
@@ -637,6 +638,27 @@ input[type=text],input[type=number],input[type=search],input[type=email],textare
 input[type=number]{-moz-appearance:textfield;}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
 input,select,textarea{caret-color:var(--title);}
+/* Mes aliments (aliments personnalises) */
+.ca-hd{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:none;padding:0;margin:0 0 8px;cursor:pointer;font-family:inherit;}
+.ca-count{font-weight:600;color:var(--text3);margin-left:4px;}
+.ca-chev{color:var(--text3);font-size:14px;transition:transform .2s;}
+.ca-closed .ca-chev{transform:rotate(-90deg);}
+.ca-closed #ca-body{display:none;}
+.ca-sorts{display:flex;gap:6px;margin-bottom:8px;}
+.ca-sorts button{flex:1;height:30px;border-radius:9px;border:1px solid var(--border);background:var(--card);color:var(--text3);font-size:12px;font-weight:600;font-family:inherit;cursor:pointer;}
+.ca-sorts button.on{background:var(--y-light);border-color:var(--y-mid);color:var(--title);}
+.ca-group{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--text3);margin:10px 2px 6px;}
+.ca-list{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+.ca-row{display:flex;align-items:center;gap:10px;padding:9px 6px 9px 12px;border-top:1px solid var(--border);}
+.ca-row:first-child{border-top:none;}
+.ca-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.ca-main{flex:1;min-width:0;cursor:pointer;}
+.ca-name{font-size:13.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ca-meta{font-size:11px;color:var(--text3);}
+.ca-act{background:none;border:none;color:var(--text3);font-size:15px;width:32px;height:32px;border-radius:8px;cursor:pointer;flex-shrink:0;}
+.ca-act.ca-del.armed{width:auto;padding:0 8px;font-size:11px;font-weight:700;color:#F87171;background:rgba(248,113,113,.12);}
+.ca-more{width:100%;margin-top:8px;height:36px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:12.5px;font-weight:600;font-family:inherit;cursor:pointer;}
+.ca-empty{font-size:12.5px;color:var(--text3);padding:10px 2px;}
 /* Focus clavier visible (accessibilite) sans halo au toucher */
 :focus{outline:none;}
 :focus-visible{outline:2px solid var(--title);outline-offset:2px;border-radius:10px;}
@@ -760,8 +782,24 @@ input,select,textarea{caret-color:var(--title);}
     <div id="nutri-result"></div>
     <button onclick="openCustomAlimentCreate()" style="width:100%;margin-top:10px;height:40px;border-radius:12px;border:1.5px dashed var(--y-mid);background:transparent;color:var(--title);font-size:13px;font-family:inherit;font-weight:600;cursor:pointer;">&#43; Cr&#233;er un aliment personnalis&#233;</button>
     <div id="custom-aliments-wrap" style="margin-top:14px;display:none;">
-      <div class="section-hd">Mes aliments</div>
-      <div id="custom-aliments-list"></div>
+      <button type="button" class="ca-hd" onclick="caToggleOpen()">
+        <span class="section-hd" style="margin:0;">Mes aliments <span id="ca-count" class="ca-count"></span></span>
+        <span id="ca-chev" class="ca-chev">&#9662;</span>
+      </button>
+      <div id="ca-body">
+        <div id="ca-tools" style="display:none;">
+          <div style="position:relative;margin-bottom:8px;">
+            <span class="search-icon">&#128269;</span>
+            <input type="text" id="ca-filter" autocomplete="off" placeholder="Chercher dans mes aliments&#8230;" oninput="caFilter=this.value;caShowAll=false;renderCustomAliments()" style="padding-left:42px;height:40px;" />
+          </div>
+          <div class="ca-sorts">
+            <button type="button" data-s="recent" onclick="caSetSort('recent')">R&#233;cents</button>
+            <button type="button" data-s="az" onclick="caSetSort('az')">A &#8594; Z</button>
+            <button type="button" data-s="cat" onclick="caSetSort('cat')">Cat&#233;gories</button>
+          </div>
+        </div>
+        <div id="custom-aliments-list"></div>
+      </div>
     </div>
     <div class="section-hd" style="margin-top:18px;">Widgets</div>
     <div class="tiles">
@@ -1281,7 +1319,7 @@ input,select,textarea{caret-color:var(--title);}
     <div style="display:flex;flex-direction:column;gap:10px;">
       <div>
         <label>Nom de l'aliment</label>
-        <input type="text" id="ca-nom" placeholder="Ex: Skyr nature, Galette de riz&#8230;" />
+        <input type="text" id="ca-nom" autocomplete="off" autocapitalize="sentences" placeholder="Ex: Skyr nature, Galette de riz&#8230;" />
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
         <div><label>Calories (kcal)</label><input type="number" id="ca-kcal" placeholder="ex. 85" min="0" max="9999" oninput="caPreview()" /></div>
@@ -1310,7 +1348,7 @@ input,select,textarea{caret-color:var(--title);}
         <div style="display:flex;gap:8px;align-items:center;">
           <input type="number" id="ca-portg" inputmode="numeric" placeholder="ex. 30" min="1" max="2000" style="width:90px;" />
           <span style="font-size:12px;color:var(--text3);">g =</span>
-          <input type="text" id="ca-portlbl" placeholder="1 portion, 1 barre, 1 verre&#8230;" style="flex:1;" />
+          <input type="text" id="ca-portlbl" autocomplete="off" placeholder="1 portion, 1 barre, 1 verre&#8230;" style="flex:1;" />
         </div>
         <div style="font-size:11px;color:var(--text3);margin-top:5px;line-height:1.5;">Si tu laisses vide, une portion sera estim&#233;e automatiquement selon le nom.</div>
       </div>
@@ -4466,6 +4504,10 @@ function hideModal(id){
   document.addEventListener('touchstart',function(e){
     var t=e.target.closest&&e.target.closest('.modal'); m=null;
     if(!t||t.scrollTop>0||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+    // Un champ est en cours de saisie : le doigt deplace sans doute le curseur ou la selection
+    // (la loupe et les poignees d'iOS debordent du champ). On ne fait pas glisser la feuille.
+    var ae=document.activeElement;
+    if(ae&&t.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)) return;
     m=t; y0=e.touches[0].clientY; dy=0; m.style.transition='none';
   },{passive:true});
   document.addEventListener('touchmove',function(e){
@@ -6315,27 +6357,125 @@ function useCustomAliment(i) {
   selectAliment(a.n);
 }
 
+// ---- Mes aliments : liste repliable, recherche, tri ----
+var CA_APERCU = 5;            // lignes visibles avant "Voir tout"
+var caFilter = '';
+var caShowAll = false;
+var caDelArmed = -1;          // suppression en 2 temps
+var caSort = (function(){ try { return localStorage.getItem('ns_ca_sort') || 'recent'; } catch(e){ return 'recent'; } })();
+var caOpen = (function(){ try { return localStorage.getItem('ns_ca_open') !== '0'; } catch(e){ return true; } })();
+
+function caToggleOpen() {
+  caOpen = !caOpen;
+  try { localStorage.setItem('ns_ca_open', caOpen ? '1' : '0'); } catch(e){}
+  renderCustomAliments();
+}
+function caSetSort(s) {
+  caSort = s; caShowAll = false;
+  try { localStorage.setItem('ns_ca_sort', s); } catch(e){}
+  renderCustomAliments();
+}
+function caNorm(s) { return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,''); }
+function caCatLabel(cat) {
+  if (cat==='plat') return 'Plats / Recettes';
+  if (cat==='scan') return 'Produits scannés';
+  var o = document.querySelector('#ca-cat option[value="'+cat+'"]');
+  return o ? o.textContent : 'Autres';
+}
+// Derniere utilisation de chaque aliment, d'apres le journal
+function caDernieresUtilisations() {
+  var last = {};
+  Object.keys(journal||{}).forEach(function(k){
+    (journal[k]||[]).forEach(function(it){
+      if (!it || !it.nom) return;
+      var n = String(it.nom).split(' \u00b7 ')[0]; // retire le mode de cuisson
+      if (!last[n] || (it.t||0) > last[n]) last[n] = it.t||0;
+    });
+  });
+  return last;
+}
+
+function caRowHtml(a, i) {
+  var feuColor = a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
+  var armed = caDelArmed===i;
+  return '<div class="ca-row">'
+    +'<span class="ca-dot" style="background:'+feuColor+';"></span>'
+    +'<div class="ca-main" onclick="useCustomAliment('+i+')">'
+    +'<div class="ca-name">'+esc(a.n)+'</div>'
+    +'<div class="ca-meta">'+a.kcal+' kcal · '+a.prot+' g prot · '+a.lip+' g lip · '+a.gluc+' g gluc</div>'
+    +'</div>'
+    +'<button class="ca-act" onclick="editCustomAliment('+i+')" aria-label="Modifier">&#9998;</button>'
+    +'<button class="ca-act ca-del'+(armed?' armed':'')+'" onclick="deleteCustomAliment('+i+')" aria-label="Supprimer">'+(armed?'Supprimer ?':'&#215;')+'</button>'
+    +'</div>';
+}
+
 function renderCustomAliments() {
   var wrap = document.getElementById('custom-aliments-wrap');
   var list = document.getElementById('custom-aliments-list');
   if (!customAliments.length) { wrap.style.display='none'; return; }
   wrap.style.display='block';
-  list.innerHTML = customAliments.map(function(a,i){
-    var feuColor = a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
-    return '<div class="card-sm" style="display:flex;align-items:center;gap:10px;">'
-      +'<span style="width:12px;height:12px;border-radius:50%;background:'+feuColor+';flex-shrink:0;"></span>'
-      +'<div style="flex:1;">'
-      +'<div style="font-size:13px;font-weight:600;color:var(--text);">'+esc(a.n)+'</div>'
-      +'<div style="font-size:11px;color:var(--text3);">'+a.kcal+' kcal · '+a.prot+'g prot · '+a.lip+'g lip · '+a.gluc+'g gluc</div>'
-      +'</div>'
-      +'<button onclick="useCustomAliment('+i+')" style="background:var(--green-light);border:1px solid var(--green-mid);border-radius:8px;padding:4px 10px;font-size:11px;color:var(--green);cursor:pointer;font-weight:600;">Utiliser</button>'
-      +'<button onclick="editCustomAliment('+i+')" aria-label="Modifier" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:4px 8px;font-size:12px;color:var(--text2);cursor:pointer;">&#9998;</button>'
-      +'<button onclick="deleteCustomAliment('+i+')" aria-label="Supprimer" style="background:none;border:none;font-size:16px;color:var(--text3);cursor:pointer;">&#215;</button>'
-      +'</div>';
-  }).join('');
+  wrap.classList.toggle('ca-closed', !caOpen);
+  document.getElementById('ca-count').textContent = '· '+customAliments.length;
+  if (!caOpen) return;
+
+  var beaucoup = customAliments.length > CA_APERCU;
+  document.getElementById('ca-tools').style.display = beaucoup ? 'block' : 'none';
+  if (!beaucoup) caFilter = '';
+  Array.prototype.forEach.call(document.querySelectorAll('.ca-sorts button'), function(b){
+    b.classList.toggle('on', b.getAttribute('data-s')===caSort);
+  });
+
+  // Indices d'origine conserves pour les boutons (Utiliser / Modifier / Supprimer)
+  var items = customAliments.map(function(a,i){ return {a:a, i:i}; });
+  var q = caNorm(caFilter.trim());
+  if (q) items = items.filter(function(x){ return caNorm(x.a.n).indexOf(q) >= 0; });
+
+  if (!items.length) { list.innerHTML = '<div class="ca-empty">Aucun aliment ne correspond.</div>'; return; }
+
+  var html = '';
+  if (caSort==='cat') {
+    var groupes = {}, ordre = [];
+    items.forEach(function(x){
+      var c = x.a.cat || 'autre';
+      if (!groupes[c]) { groupes[c] = []; ordre.push(c); }
+      groupes[c].push(x);
+    });
+    ordre.sort(function(a,b){ return caCatLabel(a).localeCompare(caCatLabel(b),'fr'); });
+    ordre.forEach(function(c){
+      var g = groupes[c].sort(function(x,y){ return x.a.n.localeCompare(y.a.n,'fr'); });
+      html += '<div class="ca-group">'+esc(caCatLabel(c))+' · '+g.length+'</div>'
+        +'<div class="ca-list">'+g.map(function(x){ return caRowHtml(x.a,x.i); }).join('')+'</div>';
+    });
+    list.innerHTML = html; return;
+  }
+
+  if (caSort==='az') {
+    items.sort(function(x,y){ return x.a.n.localeCompare(y.a.n,'fr'); });
+  } else {
+    // Recents : derniere utilisation dans le journal, puis les derniers crees
+    var last = caDernieresUtilisations();
+    items.sort(function(x,y){ return ((last[y.a.n]||0)-(last[x.a.n]||0)) || (y.i-x.i); });
+  }
+  var visibles = (caShowAll || q) ? items : items.slice(0, CA_APERCU);
+  html = '<div class="ca-list">'+visibles.map(function(x){ return caRowHtml(x.a,x.i); }).join('')+'</div>';
+  if (visibles.length < items.length) {
+    html += '<button type="button" class="ca-more" onclick="caShowAll=true;renderCustomAliments()">Voir les '+(items.length-visibles.length)+' autres &#9662;</button>';
+  } else if (caShowAll && items.length > CA_APERCU) {
+    html += '<button type="button" class="ca-more" onclick="caShowAll=false;renderCustomAliments()">R&#233;duire &#9652;</button>';
+  }
+  list.innerHTML = html;
 }
 
 function deleteCustomAliment(i) {
+  // 1er appui : demande de confirmation ; 2e appui : suppression
+  if (caDelArmed !== i) {
+    caDelArmed = i; renderCustomAliments();
+    clearTimeout(deleteCustomAliment._t);
+    deleteCustomAliment._t = setTimeout(function(){ caDelArmed=-1; renderCustomAliments(); }, 3000);
+    return;
+  }
+  clearTimeout(deleteCustomAliment._t);
+  caDelArmed = -1;
   var nom = customAliments[i].n;
   customAliments.splice(i,1);
   ALIMENTS = ALIMENTS.filter(function(a){return !(a.custom && a.n===nom);});
