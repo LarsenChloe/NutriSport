@@ -638,6 +638,9 @@ input[type=text],input[type=number],input[type=search],input[type=email],textare
 input[type=number]{-moz-appearance:textfield;}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0;}
 input,select,textarea{caret-color:var(--title);}
+/* Creer un plat : liste deroulante quand il y a beaucoup de resultats */
+.plat-drop-hd{font-size:12px;color:var(--text3);padding:2px 2px 6px;}
+.plat-drop{max-height:280px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border:1px solid var(--border);border-radius:12px;padding:6px 6px 1px;background:var(--bg2,transparent);}
 /* Mes aliments (aliments personnalises) */
 .ca-hd{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:none;padding:0;margin:0 0 8px;cursor:pointer;font-family:inherit;}
 .ca-count{font-weight:600;color:var(--text3);margin-left:4px;}
@@ -3449,13 +3452,24 @@ function togglePlat(){
 function platSearch(q){
   var sug=document.getElementById('plat-suggestions');
   if(q.length<2){sug.innerHTML='';return;}
-  var q2=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-  var found=ALIMENTS.filter(function(a){return !a.cache&&a.n.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").indexOf(q2)>=0;}).slice(0,5);
+  var norm=function(t){return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");};
+  var q2=norm(q);
+  var found=ALIMENTS.filter(function(a){return !a.cache&&norm(a.n).indexOf(q2)>=0;});
+  // Les noms qui commencent par la recherche d'abord, puis ordre alphabetique
+  found.sort(function(a,b){
+    var da=norm(a.n).indexOf(q2)===0?0:1, db=norm(b.n).indexOf(q2)===0?0:1;
+    return da-db || a.n.localeCompare(b.n,'fr');
+  });
   if(!found.length){sug.innerHTML='<div style="font-size:13px;color:var(--text3);padding:6px 0;">Aucun résultat.</div>';return;}
-  sug.innerHTML=found.map(function(a){
+  var rows=found.map(function(a){
     var dot=a.feu==='vert'?'#35D08F':a.feu==='orange'?'#F5A524':'#F87171';
     return '<div onclick="platAddIngredient(\''+jsq(a.n)+'\')" style="padding:10px 14px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:5px;cursor:pointer;display:flex;align-items:center;gap:10px;"><span style="width:11px;height:11px;border-radius:50%;background:'+dot+';flex-shrink:0;"></span><span style="font-size:14px;color:var(--text);flex:1;">'+esc(a.n)+'</span><span style="font-size:11px;color:var(--text3);">'+a.kcal+' kcal/100g</span><span style="font-size:18px;color:var(--green);">+</span></div>';
   }).join('');
+  if(found.length<=5){sug.innerHTML=rows;return;}
+  // Trop de choix : liste deroulante qui defile, avec le nombre de resultats
+  sug.innerHTML='<div class="plat-drop-hd">'+found.length+' résultats &#183; fais défiler &#9662;</div>'+
+    '<div class="plat-drop">'+rows+'</div>';
+  sug.querySelector('.plat-drop').scrollTop=0;
 }
 function platAddIngredient(nom){
   var a=ALIMENTS.find(function(x){return x.n===nom;});
